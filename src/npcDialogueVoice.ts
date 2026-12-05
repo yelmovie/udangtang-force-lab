@@ -1,10 +1,14 @@
 import type { SaveData } from './state';
-import { duckMusic } from './sound';
+import { duckMusic, filmPlaying } from './sound';
 
 type VoiceSettings = Pick<SaveData, 'soundOn' | 'voiceOn' | 'soundVolume'>;
 /** Lines follow the voice switch (a save without one follows the effects switch, as lines did before) and the overall volume. */
 export const voiceAllowed = (prefs: VoiceSettings) => (prefs.voiceOn ?? prefs.soundOn) === true && (prefs.soundVolume ?? .3) > 0;
 const base = () => `${import.meta.env.BASE_URL}assets/`;
+/** Client requests and thanks and Kong's guide talks were recorded 3–6 LU quieter than the other lines; their -lv copies
+ * are brought to the same loudness (earshot, 2026-12-05). The originals stay beside them. */
+const leveled = /^npc-dialogue\/(?:guide-\w+|\w+-(?:request|thanks))$/;
+const clipUrl = (clip: string) => `${base()}audio/${clip}${leveled.test(clip) ? '-lv' : ''}.mp3`;
 
 export function setDialoguePortrait(element: HTMLElement, id: string) {
   element.style.setProperty('--npc-portrait', `url("${base()}village/dialogue/${id}.webp")`);
@@ -25,6 +29,8 @@ export const voiceLinePlaying = () => !!line && !line.paused && !line.ended;
 const villainSpeaking = () => lineIsVillain && voiceLinePlaying();
 /** A line is waiting for its turn (see playVoiceLine). */
 export const voiceLinePending = () => waiting !== undefined;
+/** A dialogue window is reading its line now: a popup line never talks over it (it is skipped). */
+const dialogueSpeaking = () => !!document.querySelector('dialog[open][data-speaking="true"]');
 export function stopVoiceLine() { clearTimeout(waiting); waiting = undefined; lineDone = undefined; line?.pause(); finishLine(); }
 // Dialogue windows that are open now, so switching sound off can silence whichever one is speaking.
 const dialogueStops = new Set<() => void>();
@@ -34,6 +40,7 @@ export function stopAllVoices() { stopVoiceLine(); dialogueStops.forEach(stop =>
  * villain: a villain's reaction — it waits (at most 2 s) for another speaker's line to end, then is skipped. */
 export function playVoiceLine(clip: string, options: { polite?: boolean; villain?: boolean; onEnd?: () => void } = {}, waited = 0): boolean {
   if (options.polite && voiceLinePlaying()) return false;
+  if (dialogueSpeaking()) return false;
   const blocked = options.villain ? voiceLinePlaying() && !lineIsVillain : villainSpeaking();
   if (blocked && waited < VILLAIN_WAIT) {
     clearTimeout(waiting);
@@ -44,14 +51,14 @@ export function playVoiceLine(clip: string, options: { polite?: boolean; villain
   stopVoiceLine();
   lineIsVillain = !!options.villain;
   const prefs = lineSettings(), volume = prefs.soundVolume ?? .3;
-  if (!voiceAllowed(prefs) || document.hidden) return false;
+  if (!voiceAllowed(prefs) || document.hidden || filmPlaying()) return false;
   if (!line) {
     line = new Audio();
     line.addEventListener('playing', () => { lineRelease ??= duckMusic(); });
     for (const event of ['ended', 'error']) line.addEventListener(event, finishLine);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoiceLine(); });
   }
-  line.src = `${base()}audio/${clip}.mp3`;
+  line.src = clipUrl(clip);
   line.volume = Math.min(1, volume * 1.9);
   lineDone = options.onEnd;
   void line.play().catch(finishLine);
@@ -81,7 +88,7 @@ export function mountDialogueVoice(dialog: HTMLDialogElement, settings: () => Vo
     if (!src || !dialog.open || document.hidden) return;
     if (villainSpeaking() && waited < VILLAIN_WAIT) { held = setTimeout(() => play(waited + WAIT_STEP), WAIT_STEP); return; }
     const prefs = settings(), volume = prefs.soundVolume ?? .3;
-    if (!voiceAllowed(prefs)) return;
+    if (!voiceAllowed(prefs) || filmPlaying()) return;
     stop();
     stopVoiceLine();
     const request = epoch;
@@ -106,7 +113,7 @@ export function mountDialogueVoice(dialog: HTMLDialogElement, settings: () => Vo
   return {
     show(clip?: string) {
       stop();
-      src = clip ? `${base()}audio/${clip}.mp3` : undefined;
+      src = clip ? clipUrl(clip) : undefined;
       replay.hidden = !src || !voiceAllowed(settings());
       if (!src || replay.hidden) return;
       player.src = src;

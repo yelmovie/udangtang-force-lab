@@ -43,41 +43,67 @@ function soundHarness() {
   return { sound: exports, document, policy, tick, track, near, timers, clock, effect, rng };
 }
 
-test('music is turned down by reason and returns only when every holder has let go', () => {
+test('music is turned down under a line, stopped under a film, and returns only when every holder has let go', () => {
   const { sound, tick, track, near } = soundHarness();
+  const M = .3 * 1.13;
   sound.playMusic('stage');
   const stage = track('stage');
-  near(stage.volume, .3 * .7, 'plain level');
-  const voice = sound.duckMusic('voice'); tick(6);
-  near(stage.volume, .3 * .7 * .25, 'under a spoken line');
-  const film = sound.duckMusic('film'); tick(6);
-  near(stage.volume, .3 * .7 * .25, 'the lowest level wins while both hold');
-  const second = sound.duckMusic(); tick(6);
-  voice(); tick(6);
-  near(stage.volume, .3 * .7 * .25, 'another line still holds it down');
-  second(); tick(6);
-  near(stage.volume, .3 * .7 * .45, 'only the film holds it now');
-  voice(); second(); tick(6);
-  near(stage.volume, .3 * .7 * .45, 'letting go twice changes nothing');
-  film(); tick(6);
-  near(stage.volume, .3 * .7, 'back to the plain level');
-  assert.equal(stage.paused, false, 'the music never stopped');
+  near(stage.volume, M, 'plain level');
+  const voice = sound.duckMusic('voice'); tick(8);
+  near(stage.volume, M * .78, 'under a spoken line');
+  const film = sound.duckMusic('film'); tick(8);
+  near(stage.volume, 0, 'a film stops it');
+  assert.equal(stage.paused, true, 'paused, not just silent');
+  assert.equal(sound.filmPlaying(), true);
+  const second = sound.duckMusic(); tick(8);
+  voice(); second(); tick(8);
+  assert.equal(stage.paused, true, 'the film still holds it');
+  film(); tick(8);
+  near(stage.volume, M, 'back to the plain level');
+  assert.equal(stage.paused, false, 'it plays on after the film');
+  assert.equal(sound.filmPlaying(), false);
+  film(); tick(8);
+  near(stage.volume, M, 'letting go twice changes nothing');
 });
 
-test('the level glides over six short steps and the volume slider still jumps', () => {
+test('the level glides over eight short steps (0.24 s), a film start pauses after the fade, the slider still jumps', () => {
   const { sound, tick, track, near, timers } = soundHarness();
+  const M = .3 * 1.13;
   sound.playMusic('stage');
-  const stage = track('stage'), release = sound.duckMusic('film');
-  near(stage.volume, .21, 'not changed before the first step');
+  const stage = track('stage'), release = sound.duckMusic('voice');
+  near(stage.volume, M, 'not changed before the first step');
   const seen = [];
-  for (let n = 0; n < 6; n++) { tick(); seen.push(stage.volume); }
+  for (let n = 0; n < 8; n++) { tick(); seen.push(stage.volume); }
   assert.deepEqual([...seen].sort((a, b) => b - a), seen, 'falls step by step');
-  near(seen.at(-1), .21 * .45);
+  near(seen.at(-1), M * .78);
   assert.equal(timers.size, 0, 'the timer is cleared at the end');
   sound.setVolume(.6);
-  near(stage.volume, .6 * .7 * .45, 'a new overall volume applies at once and keeps the duck');
-  release(); tick(6);
-  near(stage.volume, .6 * .7);
+  near(stage.volume, .6 * 1.13 * .78, 'a new overall volume applies at once and keeps the duck');
+  release(); tick(8);
+  near(stage.volume, .6 * 1.13);
+  sound.setVolume(1);
+  near(stage.volume, 1, 'never above full volume');
+  sound.setVolume(.3);
+  const film = sound.duckMusic('film');
+  tick(4); assert.equal(stage.paused, false, 'still fading out');
+  tick(4); assert.equal(stage.paused, true, 'paused once silent');
+  film(); tick();
+  assert.equal(stage.paused, false, 'starts again at once');
+  assert.ok(stage.volume < M, 'and fades back in');
+  tick(7); near(stage.volume, M);
+});
+
+test('mission and reading screens keep the music a little lower, with a glide', () => {
+  const { sound, tick, track, near } = soundHarness();
+  const M = .3 * 1.13;
+  sound.playMusic('stage');
+  const stage = track('stage');
+  sound.setMusicScene(true); tick(8);
+  near(stage.volume, M * .89);
+  const voice = sound.duckMusic('voice'); tick(8);
+  near(stage.volume, M * .89 * .78, 'and lower again under a line');
+  voice(); sound.setMusicScene(false); tick(8);
+  near(stage.volume, M);
 });
 
 test('the ending track plays once and hands over to the stage loop', () => {
@@ -90,13 +116,13 @@ test('the ending track plays once and hands over to the stage loop', () => {
   assert.equal(ending.starts, 1, 'asking again does not restart it');
   ending.finish();
   assert.equal(stage.paused, false, 'the stage loop carries on');
-  near(stage.volume, .3 * .7 * .45, 'quietly, while the ceremony screens stay open');
+  near(stage.volume, .3 * 1.13, 'at the same level, while the ceremony screens stay open');
   stage.currentTime = 12;
   sound.playMusic('ending');
   assert.deepEqual([ending.starts, stage.paused], [1, false], 'the finished track is not started over');
   sound.playMusic('stage');
   assert.equal(stage.currentTime, 12, 'the loop already running keeps its place');
-  near(stage.volume, .3 * .7, 'back to the usual level once the screens are left');
+  near(stage.volume, .3 * 1.13, 'still the usual level once the screens are left');
   sound.playMusic('ending');
   assert.deepEqual([stage.paused, ending.paused, ending.currentTime], [true, false, 0], 'a new visit starts the ending again');
   sound.stopMusic();
@@ -161,7 +187,7 @@ test('footsteps take turns, wander in pitch and duck under a spoken line', () =>
   assert.deepEqual([one.paused, two.paused], [false, false], 'the second step does not cut the first');
   near(one.playbackRate, .94); near(two.playbackRate, 1.06);
   near(one.volume, .3 * sound.STEP_LEVEL, 'plain level');
-  near(sound.STEP_LEVEL, 1.9 * .18, '0.18 of a spoken line');
+  near(.3 * sound.STEP_LEVEL, .18, 'gain .18 at the default volume');
   const release = sound.duckMusic('voice');
   sound.playSound('step');
   near(one.volume, .3 * sound.STEP_LEVEL * .5, 'half under a line');
@@ -171,24 +197,26 @@ test('footsteps take turns, wander in pitch and duck under a spoken line', () =>
   film();
 });
 
-test('the effects level scales every effect and footstep, leaves music alone, and is the old level at 100 %', () => {
+test('the effects level scales every effect and footstep and leaves music alone; each effect has its measured level', () => {
   const { sound, effect, track, near } = soundHarness();
   sound.setVolume(.3); sound.playMusic('stage');
   sound.playSound('hit1'); sound.playSound('villainExit'); sound.playSound('step');
   const [hit] = effect('wood-knock-01.mp3'), [exit] = effect('villain-exit-01.mp3'), [step] = effect('step-01.mp3');
-  near(hit.volume, .3, 'default: unchanged'); near(exit.volume, .3 * .8); near(step.volume, .3 * sound.STEP_LEVEL);
+  near(hit.volume, .3 * 1.65, 'default: the measured level'); near(exit.volume, .3 * 1.5); near(step.volume, .3 * sound.STEP_LEVEL);
   sound.setEffectVolume(.5);
-  near(hit.volume, .15, 'a playing effect follows at once'); near(exit.volume, .3 * .8 * .5);
+  near(hit.volume, .3 * 1.65 * .5, 'a playing effect follows at once'); near(exit.volume, .3 * 1.5 * .5);
   sound.playSound('step'); sound.playSound('step');
   near(step.volume, .3 * sound.STEP_LEVEL * .5, 'footsteps too');
-  near(track('stage').volume, .3 * .7, 'music keeps its level');
+  near(track('stage').volume, .3 * 1.13, 'music keeps its level');
   sound.setEffectVolume(0);
   assert.ok([hit, exit, step].every(audio => audio.paused), 'zero stops the effects');
   sound.playSound('click');
   assert.equal(effect('click_003.ogg').length, 0, 'and plays none');
   assert.equal(track('stage').paused, false, 'music plays on');
   sound.setEffectVolume(1); sound.playSound('hit1');
-  near(hit.volume, .3, 'back to the old level');
+  near(hit.volume, .3 * 1.65, 'back to the measured level');
+  sound.setVolume(1); sound.playSound('hit3');
+  near(effect('hit-heavy-02.mp3')[0].volume, 1, 'never above full volume');
 });
 
 test('soundLeft tells how long an effect still has to play', () => {

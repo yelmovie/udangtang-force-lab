@@ -1,6 +1,7 @@
 // 이야기 창: 시작 이야기·점등식 영상(자막 큐)과 그림 장면. main.ts에서 그대로 옮김(2026-11-19, 동작 변경 없음).
 // 앱 상태(소리 켬·크기, 배경 음악)는 configureStoryModal로 main.ts가 넘겨준다.
 import { duckMusic, type MusicName } from './sound';
+import { stopAllVoices } from './npcDialogueVoice';
 import { icons } from './icons';
 import { stepTabRing } from './focusTrap';
 
@@ -87,10 +88,10 @@ export function openStoryModal(options: StoryOptions) {
     // The film's lines are mixed into its soundtrack, so the voice switch mutes the whole film (the music then plays on at its usual level).
     el.muted = !host!.soundOn() || !host!.voiceOn();
     el.volume = Math.min(1, Math.max(0, host!.volume() * 2.4));
-    // The film carries its own voices: the music keeps playing underneath, turned down until the film ends or is silenced.
+    // The film carries its own voices: the music stops and any character line ends until the film ends or is silenced.
     let filmOver = false, releaseMusic: (() => void) | undefined;
     const syncFilmMusic = () => {
-      if (!filmOver && !el.muted && el.volume > 0) releaseMusic ??= duckMusic('film');
+      if (!filmOver && !el.muted && el.volume > 0) { if (!releaseMusic) { stopAllVoices(); releaseMusic = duckMusic('film'); } }
       else { releaseMusic?.(); releaseMusic = undefined; }
     };
     const who = modal.querySelector<HTMLElement>('#story-title')!;

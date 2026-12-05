@@ -18,7 +18,7 @@ import { mountScale } from './screens/scale';
 import { mountWorkshop } from './screens/workshop';
 import { mountRescue } from './screens/rescue';
 import { mountVillage } from './screens/village';
-import { playMusic, playSound, soundLeft, stopMusic, stopSounds, setVolume, setEffectVolume, type MapSound, type MusicName } from './sound';
+import { playMusic, playSound, soundLeft, stopMusic, stopSounds, setMusicScene, setVolume, setEffectVolume, type MapSound, type MusicName } from './sound';
 import { installKongDialogue } from './kongDialogue';
 import { configureVoiceLines, playVoiceLine, stopAllVoices, stopVoiceLine } from './npcDialogueVoice';
 installKongDialogue(() => save);
@@ -84,6 +84,7 @@ let storyMusic: MusicName | null = null;
 function syncMusic() {
   if (!save.musicOn) { stopMusic(); return; }
   setVolume(save.soundVolume ?? 0.3);
+  setMusicScene(viewPage !== 'map' && viewPage !== 'title');
   playMusic(storyMusic ?? (viewPage === 'complete' ? 'ending' : 'stage'));
 }
 

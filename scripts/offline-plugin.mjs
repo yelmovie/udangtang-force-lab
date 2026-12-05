@@ -29,7 +29,7 @@ export function offlinePlugin() {
       // an old background, the old Jua fonts and their licence, and the .woff copies (the CSS loads .woff2 only).
       await Promise.all(unusedPublicFiles.map(file => rm(join(outputDirectory, file), { force: true })));
       const paths = (await filesIn(outputDirectory))
-        .filter(path => (path.endsWith(`${sep}npc-welcome.mp3`) || path.includes(`${sep}audio${sep}sfx${sep}`) || /\.(?:html|css|js|json|webmanifest|webp|png|ogg|svg|woff2?|glb)$/i.test(path)) && !path.endsWith(`${sep}sw.js`)).sort();
+        .filter(path => (path.endsWith(`${sep}npc-welcome-el.mp3`) || path.includes(`${sep}audio${sep}sfx${sep}`) || /\.(?:html|css|js|json|webmanifest|webp|png|ogg|svg|woff2?|glb)$/i.test(path)) && !path.endsWith(`${sep}sw.js`)).sort();
       const hash = createHash('sha256');
       const urls = [];
       for (const path of paths) {
@@ -42,7 +42,7 @@ export function offlinePlugin() {
       // 2026-11-19: only the NanumSquareNeo fonts the CSS uses (the old Jua files stay in public/ but no screen loads them).
       const core = urls.filter(name => /^(?:index\.html|manifest\.webmanifest|favicon\.svg|icons\/.*|assets\/index-[^/]+\.(?:js|css)|assets\/fonts\/NanumSquareNeo-[^/]+\.woff2|assets\/ui\/title\.webp|assets\/backgrounds\/lab\.webp|assets\/characters\/.*\.webp)$/.test(name));
       const runtimePattern = '/\\.(?:html|css|js|json|webmanifest|webp|png|ogg|svg|woff2?|glb)$|\\/audio\\/sfx\\/[^/]+\\.mp3$/i';
-      core.push('assets/audio/npc-welcome.mp3');
+      core.push('assets/audio/npc-welcome-el.mp3');
       const code = `// Generated from this production build. Do not edit by hand.
 const ROOT = new URL('./', self.location.href);
 const PREFIX = 'udangtang-force-lab:' + ROOT.href + ':';
@@ -66,7 +66,7 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method === 'GET' && request.url === new URL('assets/audio/npc-welcome.mp3', ROOT).href) {
+  if (request.method === 'GET' && request.url === new URL('assets/audio/npc-welcome-el.mp3', ROOT).href) {
     event.respondWith(caches.open(CACHE).then(cache => cache.match(request.url)).then(hit => hit || fetch(request)));
     return;
   }
