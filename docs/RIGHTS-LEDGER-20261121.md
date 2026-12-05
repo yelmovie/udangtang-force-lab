@@ -197,3 +197,7 @@
 ## 2026-11-23 인증서 촛농 봉인
 
 사용자가 이번 작업에 직접 제공한 투명 PNG 원본을 알파를 유지한 768px WebP로 변환하여 사용. 원본: 공통 작업 폴더 `_scratch/certificate-wax-20261123/assets/user-wax-seal-reference.png`. 배포본: `assets/ui/certificate-wax-seal-20261123.webp`. 프로젝트별 문구는 별도 텍스트로 합성하며 생성 AI 이미지로 기재하지 않음.
+
+## 2026-12-06 오답음 교체
+
+`audio/sfx/wrong-soft-01.mp3`: Claude Code가 Python 코드로 합성한 소리(도구·요금제 해당 없음, 외부 음원·생성 AI 없음). 합성 식과 후보는 `.tmp/audio-fix-20261206/make-cands2.py`의 `w7-trombone`. CREDITS의 오답 줄. 이전 오답음 `error_001.ogg`(Kenney CC0)는 지우지 않고 남겨 둠.

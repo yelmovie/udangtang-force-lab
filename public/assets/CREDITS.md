@@ -45,6 +45,7 @@
 | 효과음 · 지도·구조 걷기 발자국 2 | `audio/sfx/step-02.mp3` | Yoyodaman234 — concrete footstep 4 (freesound.org/people/Yoyodaman234/sounds/166506). 2026-11-19 과학34 공통 효과음 라이브러리(`_shared/sfx-library-20261117`)에서 복사: 앞뒤 무음 제거·음량 정규화·모노 MP3 | CC0 1.0 (원본 페이지에서 2026-11-17 재확인) |
 | 효과음 · 실험실 열림 딸깍 | `audio/sfx/open-02.mp3` | Kenney — Interface Sounds `open_001` (kenney.nl/assets/interface-sounds). 2026-11-19 과학34 공통 효과음 라이브러리(`_shared/sfx-library-20261117`)에서 복사: 앞뒤 무음 제거·음량 정규화·모노 MP3 | CC0 1.0 (2026-11-17 재확인) |
 | 효과음 · 실험실 열림 반짝 | `audio/sfx/twinkle-02.mp3` | 1urker — anime.wav (freesound.org/people/1urker/sounds/457306). 2026-11-19 과학34 공통 효과음 라이브러리(`_shared/sfx-library-20261117`)에서 복사: 앞뒤 무음 제거·음량 정규화·모노 MP3 | CC0 1.0 (원본 페이지에서 2026-11-17 재확인) |
+| 효과음 · 오답(다시 해 보자) | `audio/sfx/wrong-soft-01.mp3` | 2026-12-06 Claude Code가 코드로 합성(톱니파 저역통과 두 음 233→226 Hz 0.22초, 208→185 Hz 0.45초, 6 Hz 떨림). 외부 음원·생성 AI 서비스 사용 없음. 바꾸기 전 `error_001.ogg`는 그대로 둠 | 프로젝트 자체 제작 |
 | 성취 카드 그림 5종 (지도 악당 격퇴 보상) | `reward-cards/card-{1..5}-*.webp`, `reward-cards/thumb-{1..5}-*.webp` | 2026-11-18 ChatGPT 앱의 Codex 내장 이미지 도구(GPT 이미지)로 생성. 주인공·코기 자세 그림과 각 장소 배경을 화풍 참고로 붙임. 글자 없이 생성하고 테두리·별·이름은 코드로 올림. 640×960·96×144 WebP로 변환 | 프로젝트를 위해 생성한 이미지 |
 | 제목·버튼 글꼴 | `fonts/jua-*.woff2` | Jua, Woowahan Brothers Corp. (Google Fonts 배포본) | SIL OFL 1.1. 원문 `fonts/Jua-OFL.txt` 동봉. Reserved Font Name "Jua" |
 | 앱 아이콘·파비콘 | `/favicon.svg`, `/icons/icon-192.png`, `/icons/icon-512.png` | 직접 그린 SVG 플라스크 아이콘(PNG는 같은 그림을 변환) | 앱 제작자 보유 |
