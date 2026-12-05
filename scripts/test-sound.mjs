@@ -9,7 +9,7 @@ const source = ts.transpileModule(fs.readFileSync(new URL('../src/sound.ts', imp
 }).outputText;
 
 /** sound.ts with stand-in audio elements, a document and hand-driven timers. */
-function soundHarness() {
+function soundHarness({ webAudio = false } = {}) {
   const made = [], policy = { allowed: true }, timers = new Map(), clock = { now: 0 };
   // Fixed "random" pitch so footstep rates can be checked.
   const rng = Object.create(Math); rng.random = () => rng.next ?? .5;
@@ -31,8 +31,20 @@ function soundHarness() {
   const document = new EventTarget();
   document.hidden = false;
   const exports = {};
+  // A stand-in Web Audio graph: every element routed to it gets one gain node, recorded in `routed`.
+  const routed = new Map();
+  class AudioContext {
+    state = 'suspended'; currentTime = 0; destination = {};
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    createGain() { const node = { gain: { value: 1, setTargetAtTime(value) { this.value = value; } }, context: this, connect: next => next, disconnect() {} }; return node; }
+    createMediaElementSource(el) {
+      if (routed.has(el)) throw new Error('InvalidStateError: already connected');
+      return { connect: gain => { routed.set(el, gain); return gain; }, disconnect() {} };
+    }
+  }
   vm.runInNewContext(source, {
     exports, document, Audio, performance: { now: () => clock.now }, Math: rng,
+    ...(webAudio ? { AudioContext, URL, location: { href: 'https://lab.test/', origin: 'https://lab.test' } } : {}),
     setInterval: fn => { timers.set(++nextTimer, fn); return nextTimer; },
     clearInterval: id => { timers.delete(id); },
   });
@@ -40,7 +52,7 @@ function soundHarness() {
   const track = name => made.find(audio => audio.src.endsWith(`bgm-${name}.mp3`));
   const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message ?? ''} ${actual} ≠ ${expected}`);
   const effect = file => made.filter(audio => audio.src.endsWith(file));
-  return { sound: exports, document, policy, tick, track, near, timers, clock, effect, rng };
+  return { sound: exports, document, policy, tick, track, near, timers, clock, effect, rng, routed };
 }
 
 test('music is turned down under a line, stopped under a film, and returns only when every holder has let go', () => {
@@ -229,4 +241,31 @@ test('soundLeft tells how long an effect still has to play', () => {
   assert.ok(Math.abs(sound.soundLeft('cardComplete') - 2000) < 1e-6);
   jingle.finish();
   assert.equal(sound.soundLeft('cardComplete'), 0, 'finished');
+});
+
+test('after the first tap the levels go on Web Audio gain nodes (iPad ignores element volume); before it, on the element', async () => {
+  const { sound, document, tick, track, near, routed, effect } = soundHarness({ webAudio: true });
+  const M = .3 * 1.13;
+  sound.playMusic('stage');
+  const stage = track('stage');
+  near(stage.volume, M, 'no tap yet: the element carries the level');
+  assert.equal(routed.size, 0);
+  document.dispatchEvent(new Event('pointerdown'));
+  await Promise.resolve();
+  const gain = routed.get(stage);
+  assert.ok(gain, 'the playing music moves onto a gain as soon as the context runs');
+  assert.equal(stage.volume, 1, 'the element stays at full; the gain does the work');
+  near(gain.gain.value, M, 'same level as before');
+  const release = sound.duckMusic('voice'); tick(8);
+  near(gain.gain.value, M * .78, 'ducked on the gain');
+  release(); tick(8);
+  near(gain.gain.value, M, 'back up on the gain');
+  sound.setMusicScene(true); tick(8);
+  near(gain.gain.value, M * .89, 'activity screens a little lower');
+  sound.setVolume(.6); tick(8);
+  near(gain.gain.value, .6 * 1.13 * .89, 'the volume slider moves the gain');
+  sound.playSound('bump'); sound.playSound('bump');
+  const [wrong] = effect('wrong-soft-01.mp3');
+  near(routed.get(wrong).gain.value, .6, 'wrong cue: the default effect level, on its gain');
+  assert.equal(effect('wrong-soft-01.mp3').length, 1, 'one player, routed once');
 });

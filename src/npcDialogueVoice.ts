@@ -1,5 +1,5 @@
 import type { SaveData } from './state';
-import { duckMusic, filmPlaying } from './sound';
+import { duckMusic, filmPlaying, releaseMedia, setMediaLevel } from './sound';
 
 type VoiceSettings = Pick<SaveData, 'soundOn' | 'voiceOn' | 'soundVolume'>;
 /** Lines follow the voice switch (a save without one follows the effects switch, as lines did before) and the overall volume. */
@@ -59,7 +59,7 @@ export function playVoiceLine(clip: string, options: { polite?: boolean; villain
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoiceLine(); });
   }
   line.src = clipUrl(clip);
-  line.volume = Math.min(1, volume * 1.9);
+  setMediaLevel(line, Math.min(1, volume * 1.9));
   lineDone = options.onEnd;
   void line.play().catch(finishLine);
   return true;
@@ -93,7 +93,7 @@ export function mountDialogueVoice(dialog: HTMLDialogElement, settings: () => Vo
     stopVoiceLine();
     const request = epoch;
     player.currentTime = 0;
-    player.volume = Math.min(1, Math.max(0, volume) * 1.9);
+    setMediaLevel(player, Math.min(1, Math.max(0, volume) * 1.9));
     void player.play().catch(() => { if (epoch === request) idle(); });
   };
   replay.addEventListener('click', () => { if (player.paused) play(); else stop(); }, { signal });
@@ -121,7 +121,7 @@ export function mountDialogueVoice(dialog: HTMLDialogElement, settings: () => Vo
     },
     stop,
     destroy() {
-      stop(); dialogueStops.delete(stop); events.abort(); player.removeAttribute('src'); player.load(); player.remove();
+      stop(); dialogueStops.delete(stop); events.abort(); releaseMedia(player); player.removeAttribute('src'); player.load(); player.remove();
     },
   };
 }

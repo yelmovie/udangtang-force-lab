@@ -10,7 +10,8 @@ export type MusicName = 'stage' | 'ending';
 /** Why the music is turned down: a spoken line, or a story film that carries its own voices. */
 export type DuckReason = 'voice' | 'film';
 const files: Record<SoundName, string> = {
-  click: 'click_003.ogg', bump: 'error_001.ogg', success: 'confirmation_002.ogg',
+  // Wrong answer: a soft descending "wah-wah" made in code (2026-12-06), not a chime that could pass for the correct cue.
+  click: 'click_003.ogg', bump: 'sfx/wrong-soft-01.mp3', success: 'confirmation_002.ogg',
   attack: 'sfx/attack-swing-03.mp3', hit1: 'sfx/wood-knock-01.mp3', hit2: 'sfx/metal-clank-01.mp3', hit3: 'sfx/hit-heavy-02.mp3',
   villainExit: 'sfx/villain-exit-01.mp3', villainAppear: 'sfx/villain-appear-01.mp3', hurt: 'sfx/hurt-bump-03.mp3',
   // Achievement card: fly in, reveal (the two rarest use the longer jingle), land in the slot, full set.
@@ -22,9 +23,63 @@ const files: Record<SoundName, string> = {
 /** Per-sound loudness under the effects volume, from earshot (2026-12-05): each file is brought to about −21.5 LUFS at the
  * default volume (.3), between the music and the lines; the villain's entrance and exit and the hop sit 1.5 LU lower. */
 const levels: Partial<Record<SoundName, number>> = {
-  bump: 2.1, success: .9, attack: 2.45, hit1: 1.65, hit2: 2.5, hit3: 3.6, hurt: 1.85, villainExit: 1.5, villainAppear: 1.6,
+  bump: 1, success: .9, attack: 2.45, hit1: 1.65, hit2: 2.5, hit3: 3.6, hurt: 1.85, villainExit: 1.5, villainAppear: 1.6,
   cardWhoosh: 2.1, cardReveal: 1.6, cardEpic: 1.6, cardSlot: 1.9, cardComplete: 1.65, jump: 1.75, labOpen: 1.5, labSparkle: 1.9,
 };
+// iPad Safari ignores HTMLMediaElement.volume. After the first tap, same-origin effects, music and lines run through one
+// shared AudioContext with a GainNode each, and their level goes on the gain (smoothed ~15 ms, so the 0.24 s fades still glide).
+// Without Web Audio, before the first tap, or for media from another origin, el.volume carries the level as before.
+type AudioCtor = typeof AudioContext;
+let audioContext: AudioContext | null = null;
+const gains = new WeakMap<HTMLMediaElement, { source: MediaElementAudioSourceNode; gain: GainNode }>();
+function wakeAudio() {
+  const scope = globalThis as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor; navigator?: { audioSession?: { type: string } } };
+  const Make = scope.AudioContext ?? scope.webkitAudioContext;
+  if (!Make) return;
+  try {
+    if (!audioContext) {
+      audioContext = new Make();
+      // iOS: play like media (through the silent switch), as the plain elements did.
+      if (scope.navigator?.audioSession) scope.navigator.audioSession.type = 'playback';
+    }
+    // Music already playing moves onto its gain as soon as the context runs (effects and lines do on their next play).
+    if (audioContext.state === 'running') moveMusicToGain();
+    else void audioContext.resume().then(moveMusicToGain, () => { /* tried again on the next tap */ });
+  } catch { audioContext = null; }
+}
+function moveMusicToGain() {
+  const playing = current && tracks.get(current);
+  if (playing && !gains.has(playing)) levelMusic();
+}
+function gainFor(el: HTMLMediaElement) {
+  const known = gains.get(el);
+  if (known) return known.gain;
+  if (!audioContext || audioContext.state !== 'running') return undefined;
+  const src = el.currentSrc || el.src;
+  if (!src || new URL(src, location.href).origin !== location.origin) return undefined;
+  try {
+    const gain = audioContext.createGain();
+    const source = audioContext.createMediaElementSource(el);
+    source.connect(gain).connect(audioContext.destination);
+    gains.set(el, { source, gain });
+    return gain;
+  } catch { return undefined; }
+}
+/** Sets an element's loudness (0–1): on its gain node when it has one, else on el.volume. */
+export function setMediaLevel(el: HTMLMediaElement, value: number) {
+  const fresh = !gains.has(el), gain = gainFor(el);
+  if (!gain) { el.volume = value; return; }
+  el.volume = 1;
+  if (fresh) gain.gain.value = value;
+  else gain.gain.setTargetAtTime(value, gain.context.currentTime, .015);
+}
+const mediaLevel = (el: HTMLMediaElement) => gains.get(el)?.gain.gain.value ?? el.volume;
+/** A player that is thrown away lets go of its nodes. */
+export function releaseMedia(el: HTMLMediaElement) {
+  const nodes = gains.get(el);
+  if (!nodes) return;
+  nodes.source.disconnect(); nodes.gain.disconnect(); gains.delete(el);
+}
 const level = (name: SoundName) => Math.min(1, volume * effectLevel * (levels[name] ?? 1));
 const musicFiles: Record<MusicName, string> = { stage: 'bgm-stage.mp3', ending: 'bgm-ending.mp3' };
 const players = new Map<SoundName, HTMLAudioElement>();
@@ -58,14 +113,15 @@ function levelMusic(glide = false) {
   clearInterval(fade);
   const target = musicVolume();
   startMusic(glide ? 0 : target);
-  const from = (current && tracks.get(current)?.volume) ?? target;
-  const settle = () => { tracks.forEach(audio => { audio.volume = target; if (target === 0) audio.pause(); }); };
+  const playing = current && tracks.get(current);
+  const from = playing ? mediaLevel(playing) : target;
+  const settle = () => { tracks.forEach(audio => { setMediaLevel(audio, target); if (target === 0) audio.pause(); }); };
   if (!glide || from === target) { settle(); return; }
   let step = 0;
   fade = setInterval(() => {
     step += 1;
     if (step >= FADE_STEPS) { clearInterval(fade); settle(); return; }
-    tracks.forEach(audio => { audio.volume = from + (target - from) * step / FADE_STEPS; });
+    tracks.forEach(audio => { setMediaLevel(audio, from + (target - from) * step / FADE_STEPS); });
   }, 30);
 }
 /** The map (and title) or a mission/reading/result screen. */
@@ -79,7 +135,7 @@ export function setVolume(value: number) {
   const next = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.3;
   if (next === volume) return;
   volume = next;
-  players.forEach((audio, name) => { audio.volume = level(name); });
+  players.forEach((audio, name) => { setMediaLevel(audio, level(name)); });
   levelMusic();
   if (volume === 0) stopSounds();
 }
@@ -87,7 +143,7 @@ export function setEffectVolume(value: number) {
   const next = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
   if (next === effectLevel) return;
   effectLevel = next;
-  players.forEach((audio, name) => { audio.volume = level(name); });
+  players.forEach((audio, name) => { setMediaLevel(audio, level(name)); });
   if (effectLevel === 0) stopSounds();
 }
 const halt = (audio: HTMLAudioElement | undefined) => { if (audio) { audio.pause(); audio.currentTime = 0; } };
@@ -109,7 +165,7 @@ function playStep() {
   const audio = stepPlayers[turn] ??= new Audio(`${import.meta.env.BASE_URL}assets/audio/${stepFiles[turn]}`);
   (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
   audio.playbackRate = .94 + Math.random() * .12;
-  audio.volume = Math.min(1, volume * effectLevel * STEP_LEVEL * (voiceSpeaking() ? .5 : 1));
+  setMediaLevel(audio, Math.min(1, volume * effectLevel * STEP_LEVEL * (voiceSpeaking() ? .5 : 1)));
   audio.currentTime = 0;
   void audio.play().catch(() => { /* Silent mode or browser audio policy must not block play. */ });
 }
@@ -127,7 +183,7 @@ export function playSound(name: SoundName) {
   }
   let audio = players.get(name);
   if (!audio) { audio = new Audio(`${import.meta.env.BASE_URL}assets/audio/${files[name]}`); players.set(name, audio); }
-  audio.volume = level(name);
+  setMediaLevel(audio, level(name));
   audio.currentTime = 0;
   startedAt.set(name, performance.now());
   void audio.play().catch(() => { /* Silent mode or browser audio policy must not block play. */ });
@@ -152,7 +208,7 @@ function startMusic(initial = musicVolume()) {
   if (!audio) {
     audio = new Audio(`${import.meta.env.BASE_URL}assets/audio/${musicFiles[current]}`);
     audio.loop = current === 'stage';
-    audio.volume = initial;
+    setMediaLevel(audio, initial);
     // The ceremony track plays once; the stage loop takes over so the screen never falls silent.
     if (current === 'ending') audio.addEventListener('ended', () => { if (wanted === 'ending' && current === 'ending') { current = 'stage'; levelMusic(); startMusic(); } });
     tracks.set(current, audio);
@@ -169,10 +225,14 @@ export function playMusic(name: MusicName) {
   startMusic();
 }
 export function stopMusic() { wanted = null; current = null; tracks.forEach(audio => { audio.pause(); audio.currentTime = 0; }); }
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopSounds(); tracks.forEach(audio => audio.pause()); }
-  else if (wanted) playMusic(wanted);
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { stopSounds(); tracks.forEach(audio => audio.pause()); }
+    else { if (audioContext) wakeAudio(); if (wanted) playMusic(wanted); }
+  });
+  // Web Audio may only start from a tap or key; listening on capture runs before the handler that plays the sound.
+  for (const type of inputs) document.addEventListener(type, wakeAudio, true);
+}
 
 /** Turns the music down under a spoken line, or stops it under a story film. The returned function lets go again. */
 export function duckMusic(reason: DuckReason = 'voice') {
