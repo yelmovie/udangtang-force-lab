@@ -24,11 +24,12 @@
 /* 균형 다리 띠 3줄 → 2줄(L3, 2026-11-19): 위 기능 띠 아래에 따로 있던 「목표 칩 · 자동으로 보기 · 기록 보기」 줄을 없앤다.
    목표 칩은 위 기능 띠의 빈 가운데로, 버튼은 무대 오른쪽 위로(배송소·보급소와 같은 자리), 단계 안내는 무대 왼쪽 위로 옮긴다.
    버튼·문구·순서·핸들러는 그대로라 자동 보기 동작은 바뀌지 않는다. */
+/* 왼쪽 위 홈·되돌아가기·지도 세 버튼(2026-12-11) 뒤에서 시작하도록 left·max-width를 버튼 하나 폭만큼 옮겼다. */
 /* 폭 860px 이하(200% 확대 등)에서는 목표 칩이 여러 줄로 접혀 겹치므로 예전 배치(별도 줄)를 그대로 쓴다. */
 @media (min-width:861px) {
   #app .balance-screen > .balance-topbar { display:contents; }
   #app .balance-screen > .balance-topbar .balance-goal {
-    position:absolute; z-index:calc(var(--z-hud, 50) + 1); top:12px; left:132px; max-width:calc(100% - 520px);
+    position:absolute; z-index:calc(var(--z-hud, 50) + 1); top:12px; left:188px; max-width:calc(100% - 576px);
     display:flex; flex-wrap:wrap; align-items:center; align-content:center; min-height:44px; gap:4px 6px; pointer-events:none;
   }
   #app .balance-screen > .balance-topbar .balance-top-tools {
@@ -37,12 +38,12 @@
   #app .balance-screen #balance-phase { left:12px; top:10px; transform:none; max-width:calc(100% - 440px); width:max-content; }
 }
 @media (min-width:861px) and (max-width:1000px) {
-  #app .balance-screen > .balance-topbar .balance-goal { left:124px; max-width:calc(100% - 490px); gap:4px; }
+  #app .balance-screen > .balance-topbar .balance-goal { left:180px; max-width:calc(100% - 546px); gap:4px; }
   #app .balance-screen > .balance-topbar .balance-goal > span { padding:3px 6px; }
 }
 /* 넓은 창: 위 기능 띠 버튼이 60px로 커지고 무대가 84px부터 시작한다(glass-ui.css). */
 @media (min-width:1600px) and (min-height:900px) {
-  #app .balance-screen > .balance-topbar .balance-goal { top:16px; left:164px; }
+  #app .balance-screen > .balance-topbar .balance-goal { top:16px; left:238px; }
   #app .balance-screen > .balance-topbar .balance-top-tools { top:92px; }
 }
 
