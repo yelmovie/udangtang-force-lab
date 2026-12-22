@@ -5,7 +5,7 @@ import { villageRewards } from '../villageStory';
 import { mountDialogueText } from '../npcDialogue';
 import { mountDialogueVoice, setDialoguePortrait } from '../npcDialogueVoice';
 import { requestThanks, villageRequests, type RequestStage } from '../requestBoard';
-import { distance, requestBoardSpot, requesterSpots, stageIds, withDirectionParticle } from './villageMap';
+import { distance, requestBoardSpot, requesterSpots, stageIds, walkSeconds, withDirectionParticle } from './villageMap';
 import type { Building, Point } from './villageMap';
 import type { Talk, VillageScene } from './villageScene';
 
@@ -16,6 +16,12 @@ export function createVillageActions(v: VillageScene) {
   const voice = mountDialogueVoice(dialog, () => context.save);
   const dialogueText = mountDialogueText(dialog, nextLine, () => closeDialogue());
   function stopRoute() { v.path=[]; v.destination=null; v.guided=undefined; }
+  /** One answer for the map label's lock, its accessible name and the next-place button. */
+  const doorOpen = (id: Building['id']) => options.adminUnlocked || stageIsOpen(context.save, id);
+  // A guided walk longer than 2 s can be skipped. The button changes 0.6 s after the walk starts,
+  // so a double tap on ‘…로 가기’ never enters by accident.
+  let skipFrom = Infinity;
+  const canSkipWalk = () => !!v.guided && performance.now() >= skipFrom;
   function updateNearby() {
     const map = v.map, actor = v.actor;
     if(!map)return;
@@ -23,13 +29,15 @@ export function createVillageActions(v: VillageScene) {
     v.nearestNpc=map.npcs.filter(npc=>distance(actor,npc)<=120).sort((a,b)=>distance(actor,a)-distance(actor,b))[0];
     v.nearestClient=v.nearestNpc?undefined:v.visibleClients().filter(stage=>distance(actor,requesterSpots[stage])<=48).sort((a,b)=>distance(actor,requesterSpots[a])-distance(actor,requesterSpots[b]))[0];
     v.nearBoard=boardAvailable&&!v.nearestNpc&&!v.nearestClient&&distance(actor,requestBoardSpot)<=80;
-    const guided = v.guided;
+    const guided = v.guided, skip = canSkipWalk();
     action.hidden=!story.next;
-    action.disabled=!!guided||!story.next;
-    if(guided) action.setAttribute('aria-busy','true');
+    action.disabled=!skip&&(!!guided||!story.next);
+    if(guided&&!skip) action.setAttribute('aria-busy','true');
     else action.removeAttribute('aria-busy');
-    const guide=!!story.next&&!guided;
-    const next=guided?'길을 따라가는 중…':story.next?`${withDirectionParticle(villageRewards[story.next].name)} 가기`:'';
+    const guide=skip||(!!story.next&&!guided);
+    const next=skip?'실험 바로 들어가기':guided?'길을 따라가는 중…':story.next?`${withDirectionParticle(villageRewards[story.next].name)} 가기`:'';
+    const named=skip?`${villageRewards[guided!.id].name} 실험 바로 들어가기`:guide?`${next} · ${doorOpen(story.next!)?'열림':'잠김'}`:null;
+    if(named===null)action.removeAttribute('aria-label');else if(action.getAttribute('aria-label')!==named)action.setAttribute('aria-label',named);
     if(action.firstChild?.textContent!==next)action.replaceChildren(document.createTextNode(next));
     if(guide&&!action.querySelector('svg'))action.insertAdjacentHTML('beforeend','<svg class="map-direction-cue" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>');
     if(!guide)action.querySelector('svg')?.remove();
@@ -55,12 +63,13 @@ export function createVillageActions(v: VillageScene) {
     if (building && explainLockedBuilding(building)) return;
     const next=navigation.route(v.actor,target);
     if(!next){hint.textContent='그곳까지 갈 길이 없어. 흙길이나 다리를 눌러 봐!';updateNearby();v.draw();return;}
+    skipFrom=building&&walkSeconds(v.actor,next)>2?performance.now()+600:Infinity;
     v.clearInput();v.guided=building;v.path=next;v.destination=next.at(-1)??null;updateNearby();hint.textContent=name?`${name} 앞까지 길을 따라 걸어갈게.`:'길을 따라가는 중… 방향판을 누르면 직접 걸을 수 있어.';canvas.focus();v.draw();
   }
   function setupLabels() {
     const map = v.map!, signal = v.events;
     labels.replaceChildren();
-    for(const building of map.buildings){const button=document.createElement('button');button.className='village-building-label';button.dataset.stage=building.id;button.style.left=`${(building.x+building.width/2)/map.width*100}%`;button.style.top=`max(${(building.y+building.height*0.42)/map.height*100}%, var(--label-floor, 0px))`;const name=document.createElement('span');const open=options.adminUnlocked||stageIsOpen(context.save,building.id);name.textContent=villageRewards[building.id].name;button.innerHTML=`<svg class="map-lock-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${open?'M8 11V7a4 4 0 0 1 7.5-2':'M8 11V7a4 4 0 0 1 8 0v4'}"/></svg>`;button.append(name);button.classList.toggle('is-current',story.next===building.id);button.classList.toggle('is-complete',story.changes.includes(building.id));button.classList.toggle('is-locked',!options.adminUnlocked&&!stageIsOpen(context.save,building.id));button.setAttribute('aria-label',`${villageRewards[building.id].name} 문 앞으로 걷기 · ${open?'열림':'잠김'}`);button.addEventListener('click',()=>goTo(building.entry,villageRewards[building.id].name,building),{signal});labels.append(button);}
+    for(const building of map.buildings){const button=document.createElement('button');button.className='village-building-label';button.dataset.stage=building.id;button.style.left=`${(building.x+building.width/2)/map.width*100}%`;button.style.top=`max(${(building.y+building.height*0.42)/map.height*100}%, var(--label-floor, 0px))`;const name=document.createElement('span');const open=doorOpen(building.id);button.dataset.state=open?'open':'locked';name.textContent=villageRewards[building.id].name;button.innerHTML=`<svg class="map-lock-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${open?'M15 11V7a3.5 3.5 0 0 1 7 0v1.5':'M8 11V7a4 4 0 0 1 8 0v4'}"/></svg>`;button.append(name);button.classList.toggle('is-current',story.next===building.id);button.classList.toggle('is-complete',story.changes.includes(building.id));button.classList.toggle('is-locked',!open);button.setAttribute('aria-label',`${villageRewards[building.id].name} 문 앞으로 걷기 · ${open?'열림':'잠김'}`);button.addEventListener('click',()=>goTo(building.entry,villageRewards[building.id].name,building),{signal});labels.append(button);}
     for(const npc of map.npcs){const bubble=document.createElement('button');
       bubble.className='village-client-bubble';
       bubble.dataset.nearNpc=npc.name;
@@ -117,7 +126,8 @@ export function createVillageActions(v: VillageScene) {
   }
   function primary() {
     const map = v.map;
-    if(!map||v.paused()||v.guided)return;
+    if(!map||v.paused())return;
+    if(v.guided){if(canSkipWalk())enterBuilding(v.guided);return;}
     const goal=map.buildings.find(b=>b.id===story.next);
     if(goal)goTo(goal.entry,villageRewards[goal.id].name,goal);
   }

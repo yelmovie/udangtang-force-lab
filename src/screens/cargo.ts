@@ -450,6 +450,8 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     }
     nextOrder.addEventListener('click', () => {
         if (!nextOrderReady || busy || autoPlaying) return;
+        // The force buttons appear where this button was: a double tap must not start the next delivery.
+        suppressClickUntil = performance.now() + 400;
         nextOrderReady = waiting = false;
         force = null; deliveryResult = null;
         resetCrate();
@@ -469,6 +471,8 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     function enterOrders() {
         if (!finding || !ready() || busy || waiting || drag || level!==1) return;
         level = 2; force = null; deliveryResult = null; needsSetup = false;
+        // ‘배달 시작’ sits over the force buttons: a double tap must not send the first crate.
+        suppressClickUntil = performance.now() + 400;
         closePopup();
         resetCrate();
         feedback = '빵집 문 앞 노란 칸에 딱 멈추게 보내요.';
@@ -486,8 +490,8 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b => b.addEventListener('click', () => { if (busy || waiting || drag || level !== 1)
         return; if (b.dataset.action !== state.action) railRuns = []; state.action = b.dataset.action as 'push' | 'pull'; needsSetup = false; resetCrate(); context.commit(); feedback = state.action === 'push' ? '뒤에서 미는 쪽으로 바꿨어요.' : '앞에서 당기는 쪽으로 바꿨어요.'; update(); }, { signal: events.signal }));
     for (const button of forceButtons) {
-        button.addEventListener('click', () => {
-            if (!manualDelivery() || busy || waiting || deliveredAll()) return;
+        button.addEventListener('click', event => {
+            if (!manualDelivery() || busy || waiting || deliveredAll() || (event.detail > 0 && performance.now() < suppressClickUntil)) return;
             force = Number(button.dataset.force) as ForceLevel;
             context.sound(380 + force * 60);
             void experiment(travel());

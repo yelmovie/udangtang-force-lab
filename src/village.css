@@ -30,9 +30,11 @@
 .village-labels { position: absolute; inset: 0; pointer-events: none; }
 .village-labels button { position: absolute; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; padding: 7px 13px; min-height: 48px; box-shadow: 0 4px 0 #594931, 0 6px 12px rgba(6, 30, 30, .25); }
 .village-labels button:not(:disabled):active { transform: translateX(-50%) translateY(2px); }
-.village-labels button.is-current { background: #ffda7b; border-color: #754717; box-shadow: 0 3px 0 #754717, 0 0 0 3px #fff2b2; }
-.village-labels button.is-complete { color: #234839; background: #edfae0; border-color: #456c48; }
-.village-labels button.is-locked { color: #3a3930; background: #e7e5d8; }
+/* These must outrank the shared glass plate (glass-ui.css), or an open door looks like a locked one.
+   The open next building wears the same yellow as the ‘…로 가기’ button below. */
+#app .village-screen .village-labels button.is-current { color: #463813; background: linear-gradient(#ffe391, #f4c95f); border-color: #a8802f; box-shadow: 0 0 0 3px #fff2b2, 0 4px 14px #193e2e30; }
+#app .village-screen .village-labels button.is-complete { color: #234839; background: #edfae0e6; border-color: #456c48; }
+#app .village-screen .village-labels button.is-locked { color: #3a3930; background: #e7e5d8cc; }
 .village-labels button.village-npc-label { background: #f8fbe7; color: #34513a; border-color: #45694a; transform: translate(-50%, -100%); }
 .village-labels button.village-npc-label:not(:disabled):active { transform: translate(-50%, -100%) translateY(2px); }
 .village-bottom { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; pointer-events: none; }

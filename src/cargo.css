@@ -315,6 +315,11 @@
 }
 .cargo-compare-result span { font-size:clamp(12px, 1.25vw, 19px); }
 .cargo-compare-result b { font-size:clamp(23px, 2.9vw, 43px); font-variant-numeric:tabular-nums; white-space:nowrap; }
+/* The fair-test conditions stay beside the results after the note above moves on. It is a sixth, implicit
+   grid row; screens that show ‘자동으로 보기’ keep their verified layout without it. */
+.cargo-compare-conditions { margin:0; padding-right:clamp(3px, .7vw, 12px); text-align:right; color:#385a57; font-size:clamp(13px, 1.35vw, 21px); font-weight:750; line-height:1.3; word-break:keep-all; }
+.cargo-compare-conditions b { padding:1px 8px; border-radius:7px; background:#d6eee3; color:#154d49; white-space:nowrap; }
+.cargo-scene:has(.cargo-auto-go:not([hidden])) .cargo-compare-conditions { display:none; }
 .cargo-compare-controls { display:flex; justify-content:center; gap:clamp(8px, 1.8vw, 24px); }
 .cargo-compare-controls .button { min-width:clamp(130px, 19vw, 268px); min-height:52px; font-size:clamp(17px, 2.1vw, 29px); white-space:nowrap; }
 .cargo-compare-controls button[data-seen] { background:#fffaf0; border:2px solid #26726e; color:#185854; }
@@ -431,6 +436,8 @@
   .cargo-compare, .cargo-delivery { inset:12px; padding-block:8px; }
   .cargo-compare h2, .cargo-delivery h2 { font-size:22px; }
   .cargo-compare-note { font-size:14px; }
+  /* On short screens (small tablets with the browser bar) the result chips stick out below their rows, so the line moves clear of them. */
+  .cargo-compare-conditions { padding-right:0; text-align:center; font-size:13px; }
   .cargo-dock:has(.cargo-compare-controls:not([hidden])),
   .cargo-expedition:has(.cargo-scene[data-delivery]) .cargo-dock { padding-block:6px; }
   .cargo-compare-controls .button { min-height:46px; }

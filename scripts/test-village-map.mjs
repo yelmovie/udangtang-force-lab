@@ -23,7 +23,7 @@ function moduleUrl(filename) {
   moduleUrls.set(absolute, url);
   return url;
 }
-const { canStandInVillage, createVillageNavigation, createVillageInput, moveVillagePoint, createVillageEntrances, villageLights, villageLightRoutes, withDirectionParticle, withParticle, requestBoardSpot, requesterSpots } = await import(moduleUrl('src/screens/village.ts'));
+const { canStandInVillage, createVillageNavigation, createVillageInput, moveVillagePoint, createVillageEntrances, villageLights, villageLightRoutes, walkSeconds, withDirectionParticle, withParticle, requestBoardSpot, requesterSpots } = await import(moduleUrl('src/screens/village.ts'));
 
 const map = JSON.parse(fs.readFileSync('public/assets/village/world-map.json', 'utf8'));
 // The prepared source lives in references/ (not versioned); a clean checkout checks the published map alone.
@@ -483,4 +483,13 @@ test('client names take the right Korean particles', () => {
   assert.equal(withParticle('공방 친구', '과', '와'), '공방 친구와');
   assert.equal(withParticle('보급소 직원', '이', '가'), '보급소 직원이');
   assert.equal(withParticle('공방 친구', '이', '가'), '공방 친구가');
+});
+
+test('the first walk to the cargo depot is long enough to offer ‘실험 바로 들어가기’', () => {
+  const cargo = map.buildings.find(building => building.id === 'cargo');
+  const route = navigation.route(map.spawn, cargo.entry);
+  assert.ok(route?.length, 'The spawn must reach the cargo door');
+  assert.equal(walkSeconds({ x: 0, y: 0 }, [{ x: 220, y: 0 }, { x: 220, y: 110 }]), 1.5);
+  assert.equal(walkSeconds(map.spawn, []), 0);
+  assert.ok(walkSeconds(map.spawn, route) > 2, `Only a walk over 2 s shows the skip button: ${walkSeconds(map.spawn, route)}`);
 });

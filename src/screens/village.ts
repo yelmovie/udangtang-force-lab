@@ -14,7 +14,7 @@ import { newlySolved, requestBoard, solvedRequests, villageRequests, type Reques
 import { directions, distance, walkingSpeed, createVillageInput, moveVillagePoint, createVillageNavigation, validateMap, withParticle } from './villageMap';
 import type { Point, Direction, AssetMeta } from './villageMap';
 // 예전처럼 village.ts에서도 꺼내 쓸 수 있게(테스트·다른 모듈).
-export { canStandInVillage, createVillageNavigation, createVillageInput, moveVillagePoint, createVillageEntrances, villageLights, villageLightRoutes, withDirectionParticle, withParticle, requestBoardSpot, requesterSpots } from './villageMap';
+export { canStandInVillage, createVillageNavigation, createVillageInput, moveVillagePoint, createVillageEntrances, villageLights, villageLightRoutes, walkSeconds, withDirectionParticle, withParticle, requestBoardSpot, requesterSpots } from './villageMap';
 export type { VillageMap } from './villageMap';
 import { renderVillageLights } from './villageLights';
 import type { VillageOptions, VillageScene } from './villageScene';

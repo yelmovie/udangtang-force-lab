@@ -14,6 +14,8 @@ export const directions: Direction[] = ['down', 'left', 'right', 'up'];
 export const stageIds: StageId[] = ['cargo', 'balance', 'scale', 'workshop', 'rescue'];
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const walkingSpeed = 220;
+/** Seconds a guided walk along `path` takes; a long one offers ‘실험 바로 들어가기’. */
+export const walkSeconds = (from: Point, path: Point[]) => path.reduce((sum, point, index) => sum + distance(index ? path[index - 1] : from, point), 0) / walkingSpeed;
 
 /** Track physical keys separately: releasing W must not cancel a held ArrowUp. */
 export function createVillageInput() {
