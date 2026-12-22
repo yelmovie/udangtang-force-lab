@@ -32,7 +32,7 @@ const cargoCompareMarkup = () => `<section class="cargo-compare" aria-labelledby
     </div>
     <div class="cargo-compare-result" hidden><span>출발점에서</span><b></b></div>
   </div>`).join('')}
-  <p class="cargo-compare-conditions">세 상자 모두 <b>같은 힘</b> · <b>같은 시간</b> · <b>같은 방향</b></p>
+  <p class="cargo-compare-conditions"><b>같은 힘</b> · <b>같은 시간</b> · <b>같은 방향</b></p>
 </section>`;
 
 const cargoCompareControls = `<div class="cargo-compare-controls" role="group" aria-label="세 상자 움직이기" hidden>

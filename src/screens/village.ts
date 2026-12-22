@@ -85,6 +85,9 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
     for (const button of padButtons) button.classList.toggle('is-held', active.has(button.dataset.direction as Direction));
   }
   function assetURL(file: string) { if(!/^[a-z0-9_./-]+\.webp$/i.test(file)||file.startsWith('/')||file.split('/').includes('..'))throw new Error('asset');return base+file; }
+  // The doctor's return line is due in a moment (it waits for the lab-opening sound): a villain greeting that
+  // started now would be cut off mid-sentence two seconds later, so it stays silent.
+  let bannerLineDue = false;
   const v = {
     root, context, options, story, reduced, events: events.signal,
     shell, frame, canvas, ctx, labels, lights, hint, reveal, action, panButton, dialog, portrait, nextLine, board,
@@ -109,7 +112,7 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
     villainSay(id: StageId, index: number, text: string, voiceDelay = 0) {
       if (encounterText.textContent === text) return;
       encounterText.textContent = text;
-      const speak = () => playVoiceLine(`villain/${id}-${index + 1}`, { polite: index < 2, villain: true });
+      const speak = () => { if (index < 2 && bannerLineDue) return; playVoiceLine(`villain/${id}-${index + 1}`, { polite: index < 2, villain: true }); };
       if (!voiceDelay) { speak(); return; }
       const timer = window.setTimeout(() => { v.cueTimers.delete(timer); if (v.alive) speak(); }, voiceDelay);
       v.cueTimers.add(timer);
@@ -268,6 +271,7 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
         if(labOpened){context.cue('labOpen');v.cueLater('labSparkle',120);}
       }
       v.walkingTime=v.dogTime=v.revealTime=0;v.destination=null;acts.setupLabels();setupLights();loading.hidden=true;v.resize();v.updateNearby();
+      bannerLineDue=false;
       if(revealStage){
         reveal.innerHTML=`<strong>${villageRewards[revealStage].changeTitle}</strong><span>도토리 박사: ${villageRewards[revealStage].afterLines[0]}</span>`;
         // The banner sits above the bottom bar; if the next lab's label is low, lean away from it.
@@ -276,8 +280,8 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
         reveal.style.left=low?`${(goal.x+goal.width/2)/candidate.width<.5?57:43}%`:'';
         reveal.classList.remove('is-compact');reveal.hidden=false;hint.textContent=villageRewards[revealStage].changeDescription;
         // The doctor's line waits for the lab-opening sound (latch + sparkle, about 0.45 s).
-        const line=()=>playVoiceLine(`npc-dialogue/${revealStage}-return`);
-        if(labOpened){const id=window.setTimeout(()=>{v.cueTimers.delete(id);if(v.alive)line();},450);v.cueTimers.add(id);}else line();
+        const line=()=>{bannerLineDue=false;playVoiceLine(`npc-dialogue/${revealStage}-return`);};
+        if(labOpened){bannerLineDue=true;const id=window.setTimeout(()=>{v.cueTimers.delete(id);if(v.alive)line();},450);v.cueTimers.add(id);}else line();
       }
       else hint.textContent=story.complete?v.restHint():returned?`다시 마을이야! 불이 켜진 ${villageRewards[story.next!].name} 이름표를 누르면 걸어가요.`:'불이 켜진 건물 이름을 누르면 실험하러 걸어가요.';
       v.last=performance.now();if(v.encounters.length)v.updateEncounters(v.last);raf=requestAnimationFrame(tick);canvas.focus({preventScroll:true});

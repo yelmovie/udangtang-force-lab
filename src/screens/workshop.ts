@@ -400,7 +400,7 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
       const versus = sibling ? ` '${getWorkshopDesign(tool, sibling.setting).label}'보다는 힘이 ${design.force > sibling.force ? '더' : '덜'} 들었어요.` : '';
       const result = `'${design.label}' 설계로 움직였어요. ${forceWord(design.force)}이 들었어요.${versus}`;
       setFeedback(`${result} ${needsNewChoice ? '더 작은 힘이 드는 새 설계를 발견했어요! 기록에서 다시 골라요.' : nextHint()}`);
-      queueRecord(hasWorkshopComparison(state.trials, tool) && !(tool === 'lever' ? state.leverFinding : state.rampFinding) ? `${result} 위아래 초록색 힘 막대의 길이를 비교해 아래 질문에 답해요.` : feedback);
+      queueRecord(hasWorkshopComparison(state.trials, tool) && !(tool === 'lever' ? state.leverFinding : state.rampFinding) ? `${result}${context.autoDemoEnabled() ? ' 위아래 초록색 힘 막대의 길이를 비교해 아래 질문에 답해요.' : ''}` : feedback); // the question below already says which bar to pick; the extra sentence stays only on the 자동으로 보기 setting
     }
     context.commit(); update();
   }

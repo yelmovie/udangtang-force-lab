@@ -723,7 +723,8 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     function nextHint() {
         if (finding && deliveredAll()) return '배달은 끝났어요. 두 버튼으로 세 상자를 다시 움직여 봐요.';
         if (finding) return level === 1 ? `이 창을 닫고 가운데 <strong>${requestOpenLabel}</strong>를 눌러 의뢰를 받아요.` : '';
-        if (ready()) return '위에서 <strong>더 멀리 간 상자</strong>를 고르면 빵집에서 도와 달라는 부탁(의뢰)이 와요.';
+        // The question and its choices are already on screen; the preview of what follows stays only on the 자동으로 보기 setting (kept as verified).
+        if (ready()) return context.autoDemoEnabled() ? '위에서 <strong>더 멀리 간 상자</strong>를 고르면 빵집에서 도와 달라는 부탁(의뢰)이 와요.' : '';
         if (!showDemo) return manualHint();
         if (!pushCompared()) return '<strong>밀기</strong>로 1·3·5개 상자를 모두 움직여 봐요.';
         return '<strong>당기기</strong>로 1·3·5개 상자를 모두 움직여 봐요.';
@@ -732,7 +733,8 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     function recordPopup(run?: CargoRun) {
         const asking = ready() && !finding;
         const label = asking ? '비교하고 의뢰 받기' : run ? '실험 결과' : '내 실험 기록';
-        const title = asking ? '더 멀리 간 상자는 어느 쪽일까?' : run ? `부품 ${run.parts}개 상자를 ${run.action === 'push' ? '밀었더니' : '당겼더니'} ${run.distance}칸 갔어요` : '같은 힘으로 몇 칸 갔을까?';
+        // Asked once, next to the choices: without 자동으로 보기 the heading names the bars instead of repeating the question.
+        const title = asking ? (context.autoDemoEnabled() ? '더 멀리 간 상자는 어느 쪽일까?' : '세 상자가 간 거리') : run ? `부품 ${run.parts}개 상자를 ${run.action === 'push' ? '밀었더니' : '당겼더니'} ${run.distance}칸 갔어요` : '같은 힘으로 몇 칸 갔을까?';
         const hint = nextHint();
         const leavingDemo = showDemo && asking;
         openPopup(label, title, `<div class="cargo-record">${cargoTracesMarkup(comparisonRun, directionText)}${questionMarkup()}${level === 2 ? cargoOrdersMarkup(orders(), forceName) : ''}${hint ? `<p class="cargo-popup-next">${hint}</p>` : ''}</div>`, leavingDemo ? () => {
