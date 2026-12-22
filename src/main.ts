@@ -392,7 +392,7 @@ function openEndingCeremony() {
     scenes:[1,2,3].map(i=>`/assets/story/final-0${i}.webp`),
     lines:[
       {who:'코기 콩이',text:'딸깍! 떨어져 있던 배터리 코어를 중앙 장치에 다시 끼웠어!'},
-      {who:'도토리 박사',text:'무게를 확인하고, 막힌 길을 열고, 도구를 비교했지. 네 건물에서 배운 방법으로 무거운 코어를 옮긴 거야.'},
+      {who:'도토리 박사',text:'무게를 확인하고, 막힌 길을 열고, 도구를 비교했지. 건물에서 배운 방법으로 무거운 코어를 옮긴 거야.'},
       {who:'코기 콩이',text:'와, 코어가 다시 연결되니까 마을 전체에 전기가 돌아왔어! 우리가 힘을 모아 우당탕 마을을 다시 밝혔네!'},
     ],finishLabel:'지도로 돌아가기',onDone:()=>{
       if (!adminUnlocked && save.mapFinalePending) { save.mapFinalePending = false; persist(); }
