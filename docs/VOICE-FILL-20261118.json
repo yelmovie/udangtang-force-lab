@@ -402,7 +402,8 @@
    "peakDbtp": -2.21,
    "duration": 3.6,
    "sha256": "5a06a01cb3fb202577c2b5393e6da65e90f3be0bf6258aed7ef8321ab21ae4a4",
-   "file": "public/assets/audio/concept/rescue-1.mp3"
+   "file": "public/assets/audio/concept/rescue-1.mp3",
+   "edit20261223": "사용자 요청으로 앞머리 「네」(0.02~0.25초)를 잘라 「건물에서 모은 힘의 증거가 코어로 모여요.」로 바꿨다(앞 0.02초 무음 유지, 96k mp3 재인코딩). 지금 파일 3.33초, -16.7 LUFS(ffmpeg ebur128), 피크 -2.7 dBTP, sha256 668ffc1482c65ff727d67ae8e91a12f449da497816a1353529ba27fe87359d8f. 위 text·asr·lufs·sha256은 처음 생성 기록이다. 바꾸기 전 파일은 references/audio/concept-before-20261223/"
   },
   {
    "key": "concept-rescue-2",
