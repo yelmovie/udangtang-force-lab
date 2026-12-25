@@ -28,7 +28,12 @@ export function mountMissionReview(host: HTMLElement, task: LearningTask, record
     <section class="question-zone" aria-labelledby="mission-review-question"><span class="question-label">기록을 근거로 골라요</span><h3 class="question-prompt" id="mission-review-question">${escape(q.prompt)}</h3>
     ${q.pair ? `<div class="learning-question-pair">${balancePair(q.pair)}</div>` : ''}<div class="question-choices">${q.choices.map(choice => `<button type="button" data-review-choice="${escape(choice.id)}" aria-pressed="false">${escape(choice.text)}</button>`).join('')}</div><p class="mission-review-feedback" role="status"></p></section>`;
   const choices = [...host.querySelectorAll<HTMLButtonElement>('[data-review-choice]')];
+  const choiceRow = host.querySelector<HTMLElement>('.question-choices')!;
   const feedback = host.querySelector<HTMLElement>('.mission-review-feedback')!;
+  const records = [...host.querySelectorAll<HTMLElement>('.mission-review-evidence .learning-evidence')];
+  // A wrong pick locks the choices (no timer): opening a record card above unlocks them in a new order.
+  let locked = !!record.answers[0] && !record.completed;
+  let reopened = false;
   const draw = () => {
     const answer = record.answers[0];
     for (const choice of choices) {
@@ -36,16 +41,37 @@ export function mountMissionReview(host: HTMLElement, task: LearningTask, record
       choice.setAttribute('aria-pressed', String(selected));
       choice.classList.toggle('is-right', selected && record.completed);
       choice.classList.toggle('is-wrong', selected && !record.completed);
-      choice.disabled = record.completed;
+      choice.disabled = record.completed || locked;
     }
-    feedback.textContent = !answer ? '' : record.completed ? `✓ ${q.explanation} 어느 기록을 보고 골랐는지 짝에게 말해 봐요.` : [q.why?.[answer.chosen], q.hint].filter(Boolean).join(' ');
+    for (const card of records) {
+      card.classList.toggle('is-recheck', locked);
+      if (locked) { card.tabIndex = 0; card.setAttribute('role', 'button'); } else { card.removeAttribute('tabindex'); card.removeAttribute('role'); }
+    }
+    feedback.textContent = !answer ? '' : record.completed ? `✓ ${q.explanation} 어느 기록을 보고 골랐는지 짝에게 말해 봐요.` : locked ? [q.why?.[answer.chosen], q.hint, '위 기록 카드를 눌러 다시 봐요.'].filter(Boolean).join(' ') : reopened ? '기록을 다시 봤어요. 다시 골라요.' : '';
   };
+  const reopen = (card: HTMLElement) => {
+    if (!locked) return;
+    const order = () => choices.map(choice => choice.dataset.reviewChoice).join();
+    const before = order();
+    for (let i = choices.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [choices[i], choices[j]] = [choices[j], choices[i]]; }
+    if (choices.length > 1 && order() === before) choices.push(choices.shift()!);
+    choiceRow.append(...choices);
+    locked = false; reopened = true;
+    card.classList.add('is-seen');
+    draw();
+    choices[0].focus({ preventScroll: true });
+  };
+  for (const card of records) {
+    card.addEventListener('click', () => reopen(card));
+    card.addEventListener('keydown', event => { if (locked && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); reopen(card); } });
+  }
   for (const choice of choices) choice.addEventListener('click', () => {
     const chosen = choice.dataset.reviewChoice!;
     const old = record.answers[0];
-    if (record.completed || old?.chosen === chosen) return;
+    if (record.completed || locked || old?.chosen === chosen) return;
     record.answers[0] = { first: old?.first ?? chosen, chosen, tries: Math.min(100, (old?.tries ?? 0) + 1) };
     record.completed = learningRecordComplete(task, record);
+    locked = !record.completed;
     draw();
     onAnswer(record.completed);
   });

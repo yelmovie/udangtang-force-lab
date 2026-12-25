@@ -120,3 +120,11 @@
   .learning-card .answer-label { margin: 2px 0 6px; }
   .learning-feedback { margin: 6px 0; }
 }
+
+/* 결과 창 마무리 물음: 틀리면 보기가 잠기고, 위 기록 카드를 눌러 다시 봐야 섞인 순서로 열린다(2026-12-25). 기다리는 시간은 없다. */
+.mission-result-review .learning-evidence.is-recheck { cursor:pointer; outline:3px solid #ffc247; outline-offset:2px; animation:review-recheck 1.2s ease-in-out 2; }
+.mission-result-review .learning-evidence.is-recheck::after { content:'눌러서 다시 보기'; display:block; margin-top:6px; padding:6px 10px; border-radius:999px; background:#ffe3a6; color:#6b3c06; font-size:18px; font-weight:900; text-align:center; }
+.mission-result-review .learning-evidence.is-recheck:focus-visible { outline-color:#c4621f; }
+.mission-result-review .learning-evidence.is-seen { background:#f2fbef; }
+@keyframes review-recheck { 50% { box-shadow:0 0 0 6px #ffc24766; } }
+@media (prefers-reduced-motion: reduce) { .mission-result-review .learning-evidence.is-recheck { animation:none; } }
