@@ -630,9 +630,20 @@ function watchFinish(screen: HTMLElement, stageId: StageId) {
   if (!button) return;
   let shown = false, stopped = false, retryTimer = 0;
   let finishDialog: HTMLDialogElement | null = null;
+  // After 「조금 더 실험할래요」 the save button sits at the right end of the bottom panel; the top strip belongs to the tool bag.
+  const ready = () => {
+    button.classList.add('is-ready');
+    screen.querySelectorAll('.instrument-dock, .workshop-design-dock').forEach(dock => {
+      if (dock.querySelector('.stage-finish-dock')) return;
+      const proxy = document.createElement('button');
+      proxy.type = 'button'; proxy.className = 'button button-primary stage-finish-dock'; proxy.textContent = button.textContent; proxy.disabled = button.disabled;
+      proxy.addEventListener('click', () => button.click());
+      dock.append(proxy);
+    });
+  };
   const show = () => {
     if (stopped || shown || button.disabled || !button.isConnected) return;
-    if (screen.querySelector('dialog[open] .stage-result-finish')) { shown = true; button.classList.add('is-ready'); return; }
+    if (screen.querySelector('dialog[open] .stage-result-finish')) { shown = true; ready(); return; }
     // Wait for the stage's own result popup or a letter to close so the two never stack.
     if (document.querySelector('dialog[open], .modal-layer')) { clearTimeout(retryTimer); retryTimer = window.setTimeout(show, 400); return; }
     shown = true;
@@ -643,13 +654,13 @@ function watchFinish(screen: HTMLElement, stageId: StageId) {
     dialog.querySelector('.stage-popup-close')!.addEventListener('click', () => dialog.close());
     dialog.querySelector('.stage-finish-later')!.addEventListener('click', () => dialog.close());
     dialog.querySelector('.stage-finish-go')!.addEventListener('click', () => { dialog.close(); button.click(); });
-    dialog.addEventListener('close', () => { dialog.remove(); button.classList.add('is-ready'); });
+    dialog.addEventListener('close', () => { dialog.remove(); ready(); });
     document.body.append(dialog); dialog.showModal(); tone(700); window.setTimeout(() => tone(760), 160);
     window.setTimeout(() => dialog.querySelector('.stage-stamp')?.classList.add('is-stamped'), 60);
   };
   // Result animations schedule their own popup first; do not race it with a second modal.
   const scheduleShow = () => { clearTimeout(retryTimer); retryTimer = window.setTimeout(show, 900); };
-  const observer = new MutationObserver(scheduleShow);
+  const observer = new MutationObserver(() => { screen.querySelectorAll<HTMLButtonElement>('.stage-finish-dock').forEach(proxy => { proxy.disabled = button.disabled; }); scheduleShow(); });
   observer.observe(button, { attributes: true, attributeFilter: ['disabled'] });
   const stop = () => { stopped = true; clearTimeout(retryTimer); observer.disconnect(); finishDialog?.close(); finishDialog?.remove(); };
   const previous = cleanup; cleanup = () => { stop(); previous?.(); };

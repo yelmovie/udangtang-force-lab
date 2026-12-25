@@ -10,9 +10,18 @@
 .mission-result-review .learning-evidence p, .mission-result-review .learning-measure > span { font-size:15px; }
 .mission-result-review .learning-balance { height:140px; }
 .mission-result-review .learning-question-pair { margin:4px auto 10px; }
-.mission-result-review .question-choices button { min-height:48px; }
+.mission-result-review .question-choices { display:flex; flex-wrap:wrap; gap:8px; }
+/* Same look as the scale conclusion choices (scalePolish.css .scale-pop-choices). */
+.mission-result-review .question-choices button { flex:1 1 auto; min-height:56px; padding:8px 14px; border:2px solid #b98a4f; border-radius:12px; background:#fff7e2; color:#3d2a14; font-size:20px; font-weight:900; word-break:keep-all; box-shadow:0 4px 0 #8d6b3f; cursor:pointer; transition:transform .12s ease, box-shadow .12s ease; }
+.mission-result-review .question-choices button:not(:disabled):hover { background:#fffcf0; }
+.mission-result-review .question-choices button:not(:disabled):active { transform:translateY(3px); box-shadow:0 1px 0 #8d6b3f; }
+.mission-result-review .question-choices button:focus-visible { outline:3px solid #ffc247; outline-offset:3px; }
+.mission-result-review .question-choices button.is-right { background:#d8f1d2; border-color:#287953; color:#145a37; opacity:1; }
+.mission-result-review .question-choices button.is-wrong { background:#fff0d6; border-color:#c4621f; }
+.mission-result-review .question-choices button:disabled { box-shadow:none; }
+.mission-result-review .question-choices button:disabled:not(.is-right) { opacity:.55; cursor:default; }
 .mission-review-feedback:empty { display:none; }
-.mission-review-feedback { margin:6px 0 0; line-height:1.35; color:#72541b; }
+.mission-review-feedback { margin:6px 0 0; font-size:18px; line-height:1.35; color:#72541b; }
 .mission-result-found { grid-column:1 / -1; width:100%; margin:0; padding:8px 12px; border-radius:12px; background:#e6f2df; color:#1e584c; }
 .mission-result-reward { display:grid; gap:8px; }
 .mission-result-reward .toolcard-reveal { max-width:none; }
@@ -122,9 +131,9 @@
 }
 
 /* 결과 창 마무리 물음: 틀리면 보기가 잠기고, 위 기록 카드를 눌러 다시 봐야 섞인 순서로 열린다(2026-12-25). 기다리는 시간은 없다. */
-.mission-result-review .learning-evidence.is-recheck { cursor:pointer; outline:3px solid #ffc247; outline-offset:2px; animation:review-recheck 1.2s ease-in-out 2; }
-.mission-result-review .learning-evidence.is-recheck::after { content:'눌러서 다시 보기'; display:block; margin-top:6px; padding:6px 10px; border-radius:999px; background:#ffe3a6; color:#6b3c06; font-size:18px; font-weight:900; text-align:center; }
-.mission-result-review .learning-evidence.is-recheck:focus-visible { outline-color:#c4621f; }
+:is(.mission-result-review, .learning-records) .learning-evidence.is-recheck { cursor:pointer; outline:3px solid #ffc247; outline-offset:2px; animation:review-recheck 1.2s ease-in-out 2; }
+:is(.mission-result-review, .learning-records) .learning-evidence.is-recheck::after { content:'눌러서 다시 보기'; display:block; margin-top:6px; padding:6px 10px; border-radius:999px; background:#ffe3a6; color:#6b3c06; font-size:18px; font-weight:900; text-align:center; }
+:is(.mission-result-review, .learning-records) .learning-evidence.is-recheck:focus-visible { outline-color:#c4621f; }
 .mission-result-review .learning-evidence.is-seen { background:#f2fbef; }
 @keyframes review-recheck { 50% { box-shadow:0 0 0 6px #ffc24766; } }
-@media (prefers-reduced-motion: reduce) { .mission-result-review .learning-evidence.is-recheck { animation:none; } }
+@media (prefers-reduced-motion: reduce) { :is(.mission-result-review, .learning-records) .learning-evidence.is-recheck { animation:none; } }

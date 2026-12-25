@@ -38,7 +38,7 @@ export const targetWeight = 150;
 
 /** The line on the stage finish popup (moved from main.ts, E2 2026-11-21). */
 export const stageFinishLines: Record<StageId, string> = {
-  cargo: '빵집 주문을 다 배달했어요. 이제 운반 레일을 고칠 수 있어요!',
+  cargo: '빵집 주문을 다 배달했어요. 같은 곳까지 보내려면 무거운 상자에 더 큰 힘이 필요해요. 이제 운반 레일을 고칠 수 있어요!',
   balance: '어느 쪽이 무거운지 수평대로 알아냈어요. 발견을 저장해요!',
   scale: '저울로 무게를 비교했어요. 비교 기록을 저장해요!',
   workshop: '지레와 빗면으로 힘을 줄이는 법을 찾았어요. 생활 속 도구를 찾으러 가요!',

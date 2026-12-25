@@ -20,6 +20,9 @@ const balancePair = (pair: [string, string], tilt?: 'left' | 'right' | 'level') 
     <span class="lb-names"><span><small>왼쪽</small>${left}</span><span><small>오른쪽</small>${right}</span></span></div>`;
 };
 
+/** Where the record cards sit next to the question: left in the two-column layout, above when stacked. */
+const recordSide = (records: Element | null, question: Element | null) => records && question && records.getBoundingClientRect().right <= question.getBoundingClientRect().left ? '왼쪽' : '위';
+
 const evidenceMarkup = (task: LearningTask) => task.cards.map(card => `<article class="learning-evidence"><strong>${escape(card.title)}</strong>${card.pair ? balancePair(card.pair, card.tilt) : ''}<p>${escape(card.detail)}</p>${card.bars?.map((bar, i) => `<div class="learning-measure"><span>${escape(bar.label)}</span><div class="learning-bar ${i ? 'learning-bar-distance' : ''}" role="img" aria-label="${escape(bar.label)}, 비교 막대"><i style="width:${Math.max(4, Math.min(100, bar.value / bar.maximum * 100))}%"></i></div></div>`).join('') ?? ''}</article>`).join('');
 
 export function mountMissionReview(host: HTMLElement, task: LearningTask, record: LearningRecord, onAnswer: (correct: boolean) => void) {
@@ -47,7 +50,7 @@ export function mountMissionReview(host: HTMLElement, task: LearningTask, record
       card.classList.toggle('is-recheck', locked);
       if (locked) { card.tabIndex = 0; card.setAttribute('role', 'button'); } else { card.removeAttribute('tabindex'); card.removeAttribute('role'); }
     }
-    feedback.textContent = !answer ? '' : record.completed ? `✓ ${q.explanation} 어느 기록을 보고 골랐는지 짝에게 말해 봐요.` : locked ? [q.why?.[answer.chosen], q.hint, '위 기록 카드를 눌러 다시 봐요.'].filter(Boolean).join(' ') : reopened ? '기록을 다시 봤어요. 다시 골라요.' : '';
+    feedback.textContent = !answer ? '' : record.completed ? `✓ ${q.explanation} 어느 기록을 보고 골랐는지 짝에게 말해 봐요.` : locked ? [`${recordSide(host.querySelector('.mission-review-evidence'), choiceRow)} 기록 카드를 눌러 다시 봐요.`, q.why?.[answer.chosen], q.hint].filter(Boolean).join(' ') : reopened ? '기록을 다시 봤어요. 다시 골라요.' : '';
   };
   const reopen = (card: HTMLElement) => {
     if (!locked) return;
@@ -68,7 +71,7 @@ export function mountMissionReview(host: HTMLElement, task: LearningTask, record
   for (const choice of choices) choice.addEventListener('click', () => {
     const chosen = choice.dataset.reviewChoice!;
     const old = record.answers[0];
-    if (record.completed || locked || old?.chosen === chosen) return;
+    if (record.completed || locked) return;
     record.answers[0] = { first: old?.first ?? chosen, chosen, tries: Math.min(100, (old?.tries ?? 0) + 1) };
     record.completed = learningRecordComplete(task, record);
     locked = !record.completed;
@@ -94,9 +97,10 @@ export function openLearningReview(options: {
   let step = 0;
   let closed = false;
   let feedback = '';
-  // After a wrong pick the choices stay off for a moment; the records above are what to look at.
-  const lockMs = 1500;
-  let lockUntil = 0;
+  // A wrong pick locks the choices (no timer): opening a record card unlocks them in a new order.
+  const wrongAt = (i: number) => !!record.answers[i] && record.answers[i]!.chosen !== task.questions[i].correct;
+  let locked = wrongAt(0);
+  const orders = task.questions.map(q => q.choices.map(c => c.id));
   const modal = document.createElement('div');
   modal.className = 'modal-layer learning-layer';
   const wasInert = options.app.inert;
@@ -115,40 +119,49 @@ export function openLearningReview(options: {
       ${correct && step === task.questions.length - 1 ? `<p class="learning-talk">함께 말해봐요 · ${escape(task.talk)}</p>` : ''}</div>
       <div class="learning-quiz"><section class="question-zone" aria-labelledby="learning-question"><span class="question-label">생각해 볼 문제 ${step + 1}</span><h3 id="learning-question" class="learning-question question-prompt">${escape(q.prompt)}</h3>
       ${q.pair ? `<div class="learning-question-pair">${balancePair(q.pair)}</div>` : ''}
-      <p class="answer-label">${fingerIcon} 아래에서 답을 하나 골라요</p><div class="learning-options">${q.choices.map((choice,index) => `<button data-learning-choice="${choice.id}" class="learning-option ${answer?.chosen === choice.id ? 'is-selected' : ''}" aria-pressed="${answer?.chosen === choice.id}" ${correct || performance.now() < lockUntil ? 'disabled' : ''}><span class="answer-number" aria-hidden="true">${index+1}</span><span>${escape(choice.text)}</span></button>`).join('')}</div></section>
+      <p class="answer-label">${fingerIcon} 아래에서 답을 하나 골라요</p><div class="learning-options">${orders[step].map(id => q.choices.find(c => c.id === id)!).map((choice,index) => `<button data-learning-choice="${choice.id}" class="learning-option ${answer?.chosen === choice.id ? 'is-selected' : ''}" aria-pressed="${answer?.chosen === choice.id}" ${correct || locked ? 'disabled' : ''}><span class="answer-number" aria-hidden="true">${index+1}</span><span>${escape(choice.text)}</span></button>`).join('')}</div></section>
       <p class="learning-feedback ${correct ? 'is-correct' : ''}" role="status"><strong class="feedback-label">${correct ? '✓ 선택 결과 · 내 발견' : answer ? '다시 살펴볼 단서' : '답을 고를 때 살펴봐요'}</strong>${escape(feedback || (correct ? q.explanation : '어느 기록이 답의 근거일지 먼저 찾아봐요. 처음 생각이 달라도 괜찮아요.'))}</p>
       <div class="learning-actions"><button class="button button-secondary" data-learning="back">결과로 돌아가기</button><button class="button button-primary" data-learning="next" ${correct ? '' : 'disabled'}>${step === task.questions.length - 1 ? '문제 다 풀었어요 →' : '다음 발견 →'}</button></div></div></div>
     </section>`;
+    modal.querySelectorAll<HTMLElement>('.learning-records .learning-evidence').forEach(card => { card.classList.toggle('is-recheck', locked); if (locked) { card.tabIndex = 0; card.setAttribute('role', 'button'); } });
+    if (locked && !feedback) { feedback = `${recordSide(modal.querySelector('.learning-records'), modal.querySelector('.learning-quiz'))} 기록 카드를 눌러 다시 봐요.`; draw(); return; }
     // Keep the evidence picture in view: focus the control without scrolling the card down.
     modal.querySelector<HTMLButtonElement>(correct ? '[data-learning="next"]' : '[data-learning-choice]')?.focus({ preventScroll: true });
   };
   const abort = () => { close(); options.onClose(); };
+  const reopen = () => {
+    const order = orders[step], before = order.join();
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    if (order.length > 1 && order.join() === before) order.push(order.shift()!);
+    locked = false; feedback = '기록을 다시 봤어요. 다시 골라요.'; draw();
+  };
   modal.addEventListener('click', event => {
+    if (locked && (event.target as Element).closest('.learning-records .learning-evidence')) { reopen(); return; }
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button) return;
     if (button.classList.contains('learning-close') || button.dataset.learning === 'back') { abort(); return; }
     if (button.dataset.learningChoice) {
       const q = task.questions[step];
       const choice = button.dataset.learningChoice;
-      if (!q.choices.some(c => c.id === choice) || record.answers[step]?.chosen === q.correct || performance.now() < lockUntil) return;
+      if (!q.choices.some(c => c.id === choice) || record.answers[step]?.chosen === q.correct || locked) return;
       const old = record.answers[step];
       record.answers[step] = { first: old?.first ?? choice, chosen: choice, tries: Math.min(100, (old?.tries ?? 0) + 1) };
       record.completed = learningRecordComplete(task, record);
       options.commit();
       if (choice === q.correct) feedback = `✓ ${q.explanation}`;
       else {
-        feedback = `${q.why?.[choice] ?? '이 답은 내 기록과 달라요.'} ${q.hint} 위의 내 기록을 다시 본 뒤 골라요.`;
-        lockUntil = performance.now() + lockMs;
-        window.setTimeout(() => { if (!closed) draw(); }, lockMs);
+        locked = true;
+        feedback = `${recordSide(modal.querySelector('.learning-records'), modal.querySelector('.learning-quiz'))} 기록 카드를 눌러 다시 봐요. ${q.why?.[choice] ?? '이 답은 내 기록과 달라요.'} ${q.hint}`;
       }
       draw();
     } else if (button.dataset.learning === 'next' && record.answers[step]?.chosen === task.questions[step].correct) {
-      if (step < task.questions.length - 1) { step++; feedback = ''; draw(); }
+      if (step < task.questions.length - 1) { step++; feedback = ''; locked = wrongAt(step); draw(); }
       else if (learningRecordComplete(task, record)) { record.completed = true; options.commit(); close(); options.onDone(learningSummary(task, record)); }
     }
   });
   modal.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); abort(); }
+    if (locked && (event.key === 'Enter' || event.key === ' ') && (event.target as Element).closest?.('.learning-records .learning-evidence')) { event.preventDefault(); reopen(); return; }
     if (event.key !== 'Tab') return;
     wrapTabAtEnds(event, [...modal.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]);
   });

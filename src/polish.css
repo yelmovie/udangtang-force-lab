@@ -351,6 +351,11 @@ button.button:not(:disabled):active {
 /* Stage finish button lives in the popup now; the footer copy stays only as a small "다시 열기" once the popup was closed. */
 #app .experiment-screen > .experiment-footer .button:not(.is-ready) { display: none; }
 #app .experiment-screen > .experiment-footer .button.is-ready { min-height: 44px; font-size: 16px; padding: 6px 14px; }
+/* Docked copy of the save button (main.ts watchFinish): the panel keeps its tools on the left and the button on the right. */
+#app .experiment-screen:has(.stage-finish-dock) > .experiment-footer { display: none; }
+#app .instrument-dock:has(.stage-finish-dock) { display: flex; align-items: center; gap: 12px; }
+#app .instrument-dock:has(.stage-finish-dock) > .instrument-tools { flex: 1 1 auto; min-width: 0; }
+#app .stage-finish-dock { flex: 0 0 auto; margin-left: auto; min-height: 48px; padding: 8px 18px; font-size: 18px; white-space: nowrap; }
 @media (min-width: 1600px) and (min-height: 900px) and (orientation: landscape) { #app .experiment-screen > .experiment-heading { left: 230px; right: 460px; } }
 @media (max-width: 760px), (orientation: portrait) { #app .experiment-screen > .experiment-heading { position: static; margin-top: 56px; pointer-events: auto; } #app .experiment-screen > .experiment-footer { position: static; } }
 /* Core studio: heading/footer float like the other stages, so the grid keeps one stretching row for the stage. */
