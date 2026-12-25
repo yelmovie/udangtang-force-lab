@@ -471,7 +471,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     const reads=state.springReads??[];
     // The pointer sits at the true value; the mark strip shifts with the eye, so a wrong eye level really reads a different number.
     spring.querySelector<HTMLElement>('#spring-pointer')!.style.setProperty('--g',String(Math.min(110,springObject ? springReading(springObject,'level',springOffset) : springOffset)));
-    spring.querySelector<HTMLElement>('#spring-marks')!.style.setProperty('--shift',`${-springParallax[springEye]*pxPerGram}px`);
+    spring.querySelector<HTMLElement>('#spring-marks')!.style.setProperty('--shift',String(-springParallax[springEye]*pxPerGram)); // CSS multiplies by --u
     spring.querySelector<HTMLElement>('#spring-scale')!.dataset.eye=springEye;
     spring.querySelector<HTMLElement>('#spring-eye-marker')!.dataset.eye=springEye;
     spring.querySelector<HTMLElement>('#spring-hook')!.innerHTML=springObject ? `${partArt(springObject)}<span>${props[springObject].name}</span>` : '<span class="spring-empty">빈 고리</span>';
