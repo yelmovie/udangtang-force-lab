@@ -424,14 +424,12 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         field.style.backgroundPositionX = `${Math.round(Math.min(0, Math.max(s.width - w, z.left + z.width / 2 - s.left - 0.577 * w)))}px`;
     }
     window.addEventListener('resize', () => requestAnimationFrame(alignBakery), { signal: events.signal });
-    // Hands-on deliveries hit in a row raise the success tone a semitone each; a miss or 3 s rest resets it
+    // Hands-on deliveries hit in a row raise the success tone a semitone each; only a miss resets it, however long the student thinks
     // (from 7 earthchange src/sound.js streakRate). The auto demo keeps its fixed tone.
-    let streak = 0, streakAt = -Infinity;
+    let streak = -1;
     const streakTone = (hit: boolean) => {
-        const now = performance.now();
-        streak = hit && now - streakAt < 3000 ? Math.min(streak + 1, 7) : 0;
-        streakAt = hit ? now : -Infinity;
-        return 2 ** (streak / 12);
+        streak = hit ? Math.min(streak + 1, 7) : -1;
+        return 2 ** (Math.max(streak, 0) / 12);
     };
     function deliver(distance: number, push: ForceLevel, auto: boolean) {
         const order = currentOrder(), result = orderResult(order, distance);

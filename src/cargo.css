@@ -379,8 +379,9 @@
 }
 .cargo-scene[data-delivery] .cargo-target-zone span {
   top:auto;
-  bottom:calc(100% + clamp(8px, 2vh, 23px));
-  font-size:clamp(13px, 1.45vw, 22px);
+  /* Above the bolts that stick out of a delivered crate (about a quarter of the crate's height). */
+  bottom:calc(100% + var(--crate-size) * .3);
+  font-size:clamp(18px, 1.45vw, 22px);
   border:1px solid #d6a332;
 }
 .cargo-scene[data-delivery] .cargo-object { --worker-width:calc(var(--crate-size) * .82); bottom:6px; translate:-50% 0; }
