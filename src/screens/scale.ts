@@ -525,7 +525,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     if(button.id==='spring-close') { closeSpring(); return; }
     if(button.dataset.guess) {
       eyeGuess=button.dataset.guess as EyeLevel; context.sound(520);
-      springFeedback=`내 예상: ${springEyeLabels[eyeGuess]}. 이제 눈을 옮겨 세 번 보세요.`;
+      springFeedback=`내 예상: ${springEyeLabels[eyeGuess]}. 세 번 봐요.`;
       renderSpring(); spring.querySelector<HTMLElement>('[data-look]')!.focus({preventScroll:true}); return;
     }
     if(button.dataset.look) { springEye=button.dataset.look as EyeLevel; readSpring(); return; }

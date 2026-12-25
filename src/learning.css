@@ -6,9 +6,14 @@
 .mission-result-review .learning-record-label { margin:0; }
 .mission-result-review .learning-evidence-grid { margin:6px 0 0; gap:8px; }
 .mission-result-review .learning-evidence { min-width:0; padding:8px 10px; }
-.mission-result-review .learning-evidence strong { font-size:17px; }
-.mission-result-review .learning-evidence p, .mission-result-review .learning-measure > span { font-size:15px; }
+.mission-result-review .learning-evidence strong { font-size:18px; }
+.mission-result-review .learning-evidence p, .mission-result-review .learning-measure > span { font-size:18px; }
 .mission-result-review .learning-balance { height:140px; }
+/* 기록 카드의 수평대: 이름표는 받침대 아래 빈 곳으로(받침대 66px + 그림 높이 61px), 글자는 18px 이상 */
+.mission-result-review .learning-evidence .learning-balance { height:auto; padding-top:130px; }
+.mission-result-review .learning-evidence .learning-balance .lb-names { position:static; }
+.mission-result-review .learning-evidence .learning-balance .lb-names > span { width:50%; font-size:18px; }
+.mission-result-review .learning-evidence .learning-balance .lb-names small { font-size:18px; }
 .mission-result-review .learning-question-pair { margin:4px auto 10px; }
 .mission-result-review .question-choices { display:flex; flex-wrap:wrap; gap:8px; }
 /* Same look as the scale conclusion choices (scalePolish.css .scale-pop-choices). */

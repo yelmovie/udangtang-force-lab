@@ -123,7 +123,7 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
     const p = pans();
     if (busy) return '기울기를 살펴봐요';
     if (level === 1) {
-      if (canFinish()) return visibleOutcome ? '세 짝을 모두 비교했어요! 의뢰를 받아요' : '다리 점검원의 의뢰를 받아요';
+      if (canFinish()) return mysteryDone() ? '의뢰 완료! 발견 저장을 눌러요' : visibleOutcome ? '세 짝을 모두 비교했어요! 의뢰를 받아요' : '다리 점검원의 의뢰를 받아요';
       return visibleOutcome ? basicNext() : !p.left || !p.right ? '① 양쪽에 물체를 하나씩 놓아요' : !state.prediction ? '② 어느 쪽이 내려갈지 예상해요' : '③ 고리를 누르거나 오른쪽으로 뽑아요';
     }
     if (mysteryDone()) return '의뢰 완료! 발견 저장을 눌러요';

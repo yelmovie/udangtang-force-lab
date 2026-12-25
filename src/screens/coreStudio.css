@@ -7,6 +7,12 @@
 #app .core-studio .rescue-stage[data-phase='1'] .rescue-companion { width:150px; bottom:18px; }
 #app .core-studio .rescue-stage[data-phase='1'] .game-companion-corgi { width:100%; height:100%; margin:0; }
 #app .core-studio .rescue-stage[data-phase='1'] .rescue-corgi-tip { left:18px; top:18px; bottom:auto; max-width:330px; }
+/* The two boxes: the pushing student is in the picture, so the companion shows only the corgi and its tip sits up top. */
+#app .core-studio .rescue-stage.is-hall .game-companion-student { display:none; }
+#app .core-studio .rescue-stage.is-hall .rescue-companion { width:150px; bottom:18px; }
+#app .core-studio .rescue-stage.is-hall .game-companion-corgi { width:100%; height:100%; margin:0; }
+#app .core-studio .rescue-stage.is-hall .rescue-corgi-tip { left:18px; top:18px; bottom:auto; max-width:330px; }
+#app .core-studio .rescue-corgi-tip { font-size:18px; }
 #rescue-scale-zero { cursor:pointer; }
 #rescue-scale-zero:focus-visible { outline:2px solid #ffe48b; outline-offset:3px; }
 #app:has(.core-studio) {
@@ -71,25 +77,26 @@
 #app .core-studio .is-mounted .core-route-tag { display:none; }
 #app .core-studio .has-core-travel .core-route-tag { display:none; }
 #app .core-studio .core-records { width:212px; inset:20px 20px auto auto; max-height:calc(100% - 40px); padding:20px 16px; gap:0; border:1px solid #91aaa54a; border-radius:12px; background:#12313ceb; box-shadow:0 12px 24px #09202e33; overflow:auto; }
-.core-panel-kicker { color:#b8d0ca; font-size:15px; }
+.core-panel-kicker { color:#c9ddd8; font-size:18px; }
 .core-mass { display:flex; align-items:center; justify-content:space-between; padding:8px 0 16px; margin-bottom:16px; border-bottom:1px solid #6d969557; }
 .core-mass strong { color:#f1ebd6; font-size:38px; line-height:1; font-weight:650; letter-spacing:-.04em; }
 .core-mass small { font-size:18px; font-weight:500; margin-left:6px; }
-.core-mass > span { color:#9fb9b7; font-size:15px; line-height:1.5; }
+.core-mass > span { color:#bcd2cf; font-size:18px; line-height:1.35; }
 #app .core-studio .core-records h2 { margin:0 0 8px; color:#f0ead9; font-size:20px; font-weight:650; letter-spacing:-.03em; }
-#app .core-studio #core-force-note { margin:0 0 12px; padding:0; background:none; border-radius:0; color:#a7bdb8; font-size:15px; font-weight:500; }
+#app .core-studio #core-force-note { margin:0 0 12px; padding:0; background:none; border-radius:0; color:#c2d6d1; font-size:18px; font-weight:500; }
 #app .core-studio #core-comparison { gap:0; }
-#app .core-studio .core-record-row { min-height:56px; display:flex; padding:12px 0; gap:8px; border:0; border-top:1px solid #77929138; border-radius:0; font-size:15px; color:#d9e5df; }
+#app .core-studio .core-record-row { min-height:56px; display:flex; padding:12px 0; gap:8px; border:0; border-top:1px solid #77929138; border-radius:0; font-size:18px; color:#e6efea; }
 #app .core-studio .core-record-row strong { font-weight:550; white-space:nowrap; }
-.core-record-row b { color:#e1b777; font-size:15px; margin-right:8px; font-weight:650; }
+.core-record-row b { color:#e1b777; font-size:18px; margin-right:8px; font-weight:650; }
 .core-record-row.long b { color:#7bd7bf; }
-#app .core-studio .core-record-row span { color:#9fb7b6; font-size:14px; }
+#app .core-studio .core-record-row span { color:#c0d4d1; font-size:18px; }
 #app .core-studio .core-record-row[data-result='success'] span { color:#a7efd0; }
 #app .core-studio .core-record-row[data-result='stopped'] span { color:#efc788; }
-#app .core-studio .core-record-help { margin:14px 0 0; padding-top:12px; border-top:1px solid #77929138; color:#a4bcb8; font-size:15px; line-height:1.65; }
+#app .core-studio .core-record-help { margin:14px 0 0; padding-top:12px; border-top:1px solid #77929138; color:#c2d6d1; font-size:18px; line-height:1.5; }
 #app .core-studio .rescue-bottom { flex-shrink:0; min-height:80px; padding:12px 20px; gap:12px 16px; border-top:1px solid #65818573; border-radius:0; background:#122f38; }
 #app .core-studio .rescue-controls { gap:12px; }
-#app .core-studio .rescue-controls button, #app .core-studio .rescue-step-button { min-height:48px; padding:10px 16px; font-size:16px; border:1px solid #63818580; border-radius:12px; color:#dfeade; background:#1b3942; box-shadow:0 4px 0 #0a1b21; }
+#app .core-studio .rescue-controls > span { color:#f1e7cd; font-size:18px; font-weight:700; }
+#app .core-studio .rescue-controls button, #app .core-studio .rescue-step-button { min-height:48px; padding:10px 16px; font-size:18px; border:1px solid #63818580; border-radius:12px; color:#dfeade; background:#1b3942; box-shadow:0 4px 0 #0a1b21; }
 #app .core-studio .rescue-controls button:not(:disabled):hover, #app .core-studio .rescue-step-button:not(:disabled):hover { filter:brightness(1.1); }
 #app .core-studio .rescue-controls button:not(:disabled):active, #app .core-studio .rescue-step-button:not(:disabled):active { transform:translateY(3px); box-shadow:0 1px 0 #0a1b21; }
 /* 밀기·당기기와 위·아래 상자는 똑같은 크기로: 모양으로 답을 알려 주지 않는다 */
@@ -126,7 +133,8 @@
   #app .core-studio .rescue-stage[data-phase='2'] .rescue-stage-head > span { display:none; }
   #app .core-studio .rescue-bottom { padding:10px 12px; gap:8px; }
   #app .core-studio .rescue-controls { gap:8px; }
-  #app .core-studio .rescue-controls button { padding:10px 12px; font-size:15px; }
+  #app .core-studio .rescue-controls button { padding:10px 12px; font-size:18px; }
+  #app .core-studio .core-records { width:212px; }
   #app .core-studio .rescue-force-control { min-width:136px; }
   #app .core-studio .core-conditions { left:16px; font-size:15px; }
   .core-view-hint { display:none; }
@@ -137,7 +145,7 @@
   #app .core-studio .experiment-heading { min-height:40px; }
   #app .core-studio .core-mass { padding-bottom:12px; margin-bottom:12px; }
   #app .core-studio .core-records { padding-top:14px; padding-bottom:14px; }
-  #app .core-studio .core-record-help { font-size:15px; line-height:1.5; margin-top:8px; padding-top:8px; }
+  #app .core-studio .core-record-help { font-size:18px; line-height:1.4; margin-top:8px; padding-top:8px; }
   #app .core-studio .rescue-bottom { min-height:72px; padding-top:8px; padding-bottom:8px; }
   #app .core-studio .rescue-stage-head { min-height:44px; }
 }

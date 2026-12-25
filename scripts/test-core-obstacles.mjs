@@ -88,3 +88,14 @@ test('a box is a place to push only after the door is open, and only from its ow
   }
   assert.ok(rules.doorHintAfter >= 2, 'the door hint waits for at least two blocked pushes');
 });
+
+test('a first frame stamped before the press starts the hold at zero instead of ending it', () => {
+  assert.equal(rules.holdShare(-8, 1000), 0, 'frame 8 ms before the press');
+  assert.equal(rules.holdShare(500, 1000), .5);
+});
+
+test('coming back after only opening the door keeps both boxes; a tried ramp means they were passed', () => {
+  assert.equal(rules.hallPassed(false, 0), false);
+  assert.equal(rules.hallPassed(true, 0), false, 'door opened, no ramp yet');
+  assert.equal(rules.hallPassed(true, 1), true, 'older saves with ramp runs go on as before');
+});

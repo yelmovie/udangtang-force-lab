@@ -10,6 +10,8 @@
 .walk-loading[hidden] { display:none; }
 .walk-conditions { position:absolute; z-index:3; top:12px; left:16px; display:none; align-items:center; gap:8px; color:#ebefe1; font-size:14px; font-weight:550; text-shadow:0 2px 8px #09212ae6; pointer-events:none; }
 .walk-host[data-phase='2'] .walk-conditions { display:flex; }
+/* While the boxes block the way the ramp conditions wait, and the tip keeps its top line. */
+.walk-host.is-hall .walk-conditions { display:none; }
 .walk-conditions i { width:8px; height:8px; border-radius:50%; background:#8ef7db; }
 .walk-scale-value { position:absolute; z-index:2; transform:translate(-50%,-50%); display:grid; place-items:center; min-width:74px; padding:3px 8px; border:2px solid #163f48; border-radius:8px; background:#9ecfbc; color:#163f48; font-family:NanumSquareNeo,sans-serif; font-size:19px; font-weight:800; white-space:nowrap; pointer-events:none; box-shadow:0 2px 0 #0a1b2166; }
 .walk-tag { position:absolute; z-index:2; transform:translate(-50%,-100%); display:none; gap:6px; align-items:center; min-height:32px; padding:4px 10px; border:1px solid #76978c77; border-radius:8px; background:#16343ddd; color:#bdecdc; font-size:15px; font-weight:700; white-space:nowrap; pointer-events:none; }
@@ -24,6 +26,7 @@
 /* The one instruction line: top centre over the scene (3-second rule), clear of the hint corgi (left) and records (right). */
 .walk-tip { position:absolute; z-index:3; left:50%; top:10px; transform:translateX(-50%); width:max-content; max-width:min(640px,56%); margin:0; padding:8px 16px; border:1px solid #91aaa54a; border-radius:12px; background:#12313ce0; color:#e7eee6; font-size:var(--text-caption); line-height:1.4; text-align:center; word-break:keep-all; pointer-events:none; }
 .walk-host[data-phase='2'] .walk-tip { top:40px; }
+.walk-host.is-hall .walk-tip { top:10px; }
 .walk-tip:empty { display:none; }
 .walk-pad { position:absolute; z-index:4; left:16px; bottom:14px; display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:repeat(2,58px); gap:6px; }
 .walk-pad button { width:58px; height:58px; padding:0; border:1px solid #9fc1b8; border-radius:14px; background:#f3f1e0ee; color:#1d4a45; font-size:28px; font-weight:800; box-shadow:0 4px 0 #0a1b21; touch-action:none; }
@@ -36,15 +39,15 @@
 .walk-context { display:flex; gap:10px; align-items:flex-end; }
 .walk-action, .walk-jump { min-width:92px; min-height:60px; padding:8px 16px; border:1px solid #9fc1b8; border-radius:16px; background:#1b3942f2; color:#e9f1e6; font-size:18px; font-weight:800; line-height:1.2; box-shadow:0 4px 0 #0a1b21; touch-action:none; }
 .walk-action.is-primary { min-width:120px; min-height:72px; border-color:#e5cda0; background:#dfc087; color:#283a38; box-shadow:0 4px 0 #8c6a2e; font-size:20px; }
-.walk-action small { display:block; font-size:13px; font-weight:600; opacity:.8; }
+.walk-action small { display:block; font-size:18px; font-weight:700; }
 .walk-action:not(:disabled):active, .walk-jump:active { transform:translateY(3px); box-shadow:0 1px 0 #0a1b21; }
 .walk-action:disabled { opacity:.5; box-shadow:none; }
 .walk-jump { border-radius:50%; width:72px; height:72px; min-width:72px; padding:0; background:#2a6a63f2; }
 :is(.walk-action, .walk-jump, .walk-pad button, .walk-force button, .walk-inspect):focus-visible { outline:3px solid #ffc247; outline-offset:3px; }
-.walk-force { position:absolute; z-index:4; left:50%; bottom:14px; transform:translateX(-50%); display:flex; align-items:center; gap:6px; padding:6px 8px; border:1px solid #91aaa54a; border-radius:14px; background:#12313ce6; color:#afc6c2; font-size:15px; }
+.walk-force { position:absolute; z-index:4; left:50%; bottom:14px; transform:translateX(-50%); display:flex; align-items:center; gap:6px; padding:6px 8px; border:1px solid #91aaa54a; border-radius:14px; background:#12313ce6; color:#c9dcd8; font-size:18px; }
 .walk-force[hidden] { display:none; }
 .walk-force span { padding:0 6px; white-space:nowrap; }
-.walk-force button { min-width:76px; min-height:52px; border:1px solid #63818580; border-radius:10px; background:#1b3942; color:#dfeade; font-size:16px; font-weight:700; }
+.walk-force button { min-width:76px; min-height:52px; border:1px solid #63818580; border-radius:10px; background:#1b3942; color:#dfeade; font-size:18px; font-weight:700; }
 .walk-force button[aria-pressed='true'] { background:#d3af72; border-color:#f4dfae; color:#283a38; }
 .walk-force button:disabled { opacity:.5; }
 .walk-inspect { position:absolute; z-index:4; left:16px; top:auto; bottom:150px; min-height:52px; padding:8px 14px; border:1px solid #63818580; border-radius:12px; background:#1b3942f2; color:#dfeade; font-size:16px; font-weight:700; box-shadow:0 4px 0 #0a1b21; }
@@ -54,7 +57,7 @@
 .rescue-walk-toggle[hidden] { display:none !important; }
 .rescue-walk-toggle.button-secondary { color:#0a5d60; }
 .rescue-walk-toggle.is-suggested { outline:3px solid #ffc247; outline-offset:2px; }
-#app .core-studio .rescue-playfield.is-walk > .core-records { z-index:3; top:12px; right:12px; width:196px; max-height:calc(100% - 110px); padding:12px; }
+#app .core-studio .rescue-playfield.is-walk > .core-records { z-index:3; top:12px; right:12px; width:212px; max-height:calc(100% - 110px); padding:12px; }
 #app .core-studio .rescue-playfield.is-walk > .core-records .core-record-help { display:none; }
 @media (max-width:1100px), (max-height:760px) {
   .walk-pad { grid-template-columns:repeat(3,54px); grid-template-rows:repeat(2,54px); }
@@ -68,7 +71,7 @@
   .walk-actions { right:24px; bottom:22px; gap:14px; }
   .walk-action, .walk-jump { min-height:78px; font-size:23px; }
   .walk-action.is-primary { min-width:160px; min-height:92px; font-size:26px; }
-  .walk-action small { font-size:16px; }
+  .walk-action small { font-size:20px; }
   .walk-jump { width:92px; height:92px; min-width:92px; }
   .walk-force { bottom:22px; font-size:19px; }
   .walk-force button { min-width:100px; min-height:66px; font-size:21px; }

@@ -57,13 +57,13 @@
 
 /* 선택 탐구: 용수철저울 (영점 나사 · 흔들림 · 눈높이) — 전자저울 무대 위를 덮는 패널 */
 .scale-screen[data-spring] .scale-dock, .scale-screen[data-spring] .scale-comparison, .scale-screen[data-spring] .instrument-phase, .scale-screen[data-spring] .instrument-notebook, .scale-screen[data-spring] .scale-difference { display:none !important; }
-.instrument-screen.scale-screen .spring-lab { container-type:size; position:absolute; inset:0; z-index:9; display:flex; flex-direction:column; gap:8px; padding:10px 14px; background:#fff8e6; overflow:auto; }
+.instrument-screen.scale-screen .spring-lab { container-type:size; position:absolute; inset:0; z-index:9; display:flex; flex-direction:column; gap:8px; padding:10px 14px; background:linear-gradient(#fff8e6d6,#fff8e6d6),url('/assets/backgrounds/scale.webp') center / cover; overflow:auto; }
 .instrument-screen.scale-screen .spring-lab[hidden] { display:none; }
 .scale-screen .spring-head { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; }
 .scale-screen .spring-head p { margin:0; flex:1 1 220px; font-size:18px; font-weight:900; color:#244d47; word-break:keep-all; }
 .scale-screen .spring-head small { display:block; font-size:18px; font-weight:700; color:#725332; }
 /* --u sizes the whole spring scale (dial, ticks, pointer, shift) from the lab's free height, so it fills the lab without clipping. */
-.scale-screen .spring-stage { --u:clamp(.9px, min((100cqh - 80px) / 450, (100cqw - 520px) / 300), 1.7px); display:grid; grid-template-columns:calc(240 * var(--u)) 1fr; gap:16px; align-items:start; }
+.scale-screen .spring-stage { --u:clamp(.9px, min((100cqh - 80px) / 450, (100cqw - 520px) / 300), 1.7px); display:grid; grid-template-columns:calc(240 * var(--u)) minmax(0,600px); gap:16px 28px; flex:1 1 auto; align-items:center; justify-content:center; }
 .scale-screen .spring-view { position:relative; display:flex; justify-content:center; perspective:1600px; padding-left:calc(44 * var(--u)); }
 .scale-screen .spring-eye-marker { position:absolute; left:0; top:50%; width:calc(46 * var(--u)); transform:translateY(-50%); transition:top .3s; }
 .scale-screen .spring-eye-marker img { display:block; width:100%; height:auto; filter:drop-shadow(0 2px 2px #0003); }
@@ -79,27 +79,27 @@
 .scale-screen .spring-marks span, .scale-screen .spring-marks i { position:absolute; left:0; top:calc((26 + var(--g) * 2) * var(--u)); height:0; border-top:2px solid #1f4d47; }
 .scale-screen .spring-marks span { width:calc(26 * var(--u)); }
 .scale-screen .spring-marks i { width:calc(16 * var(--u)); border-top-width:1px; opacity:.7; }
-.scale-screen .spring-marks b { position:absolute; left:calc(26 * var(--u)); top:calc(-10 * var(--u)); width:calc(36 * var(--u)); text-align:right; white-space:nowrap; line-height:calc(20 * var(--u)); font-size:calc(17 * var(--u)); font-weight:900; color:#164b4e; }
+.scale-screen .spring-marks b { position:absolute; left:calc(26 * var(--u)); top:calc(-10 * var(--u)); width:calc(36 * var(--u)); text-align:right; white-space:nowrap; line-height:calc(20 * var(--u)); font-size:max(18px, calc(17 * var(--u))); font-weight:900; color:#164b4e; }
 .scale-screen .spring-pointer { position:absolute; left:calc(72 * var(--u)); right:calc(3 * var(--u)); top:calc((26 + var(--g,0) * 2) * var(--u)); height:0; border-top:calc(3 * var(--u)) solid #c4321f; filter:drop-shadow(0 2px 1px #0003); transition:top .35s; }
 .scale-screen .spring-pointer::after { content:''; position:absolute; left:calc(-9 * var(--u)); top:calc(-7 * var(--u)); border:calc(6 * var(--u)) solid transparent; border-right:calc(10 * var(--u)) solid #c4321f; border-left:0; }
-.scale-screen .spring-hook { display:flex; flex-direction:column; align-items:center; gap:2px; min-height:44px; margin-top:calc(49 * var(--u)); font-size:max(15px, calc(14 * var(--u))); font-weight:800; color:#36574e; transform-origin:top center; }
+.scale-screen .spring-hook { display:flex; flex-direction:column; align-items:center; gap:2px; min-height:44px; margin-top:calc(49 * var(--u)); font-size:max(18px, calc(14 * var(--u))); font-weight:800; color:#36574e; transform-origin:top center; }
 .scale-screen .spring-hook img { height:calc(52 * var(--u)); }
-.scale-screen .spring-empty { padding:4px 10px; border:2px dashed #8d663f; border-radius:10px; color:#725332; }
-.scale-screen .spring-controls { display:grid; gap:8px; align-content:start; }
+.scale-screen .spring-empty { margin-top:calc(10 * var(--u)); padding:4px 10px; border:2px dashed #8d663f; border-radius:10px; color:#725332; }
+.scale-screen .spring-controls { display:grid; gap:10px; align-content:start; padding:16px 18px; border:2px solid #e2c99a; border-radius:18px; background:#fffdf5eb; box-shadow:0 4px 0 #c9a56a55; }
 .scale-screen .spring-group { display:grid; grid-template-columns:100px 1fr; align-items:center; gap:8px; }
-.scale-screen .spring-group > span { font-size:16px; font-weight:900; color:#523b23; }
-.scale-screen .spring-group strong { font-size:17px; color:#164b4e; }
+.scale-screen .spring-group > span { font-size:18px; font-weight:900; color:#523b23; }
+.scale-screen .spring-group strong { font-size:18px; color:#164b4e; }
 .scale-screen .spring-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.scale-screen .spring-row button { min-height:48px; min-width:48px; padding:6px 12px; border:2px solid #b98a4f; border-radius:12px; background:#fff7e2; color:#5a3c1d; font-size:17px; font-weight:900; box-shadow:0 3px 0 #8d6b3f55; }
+.scale-screen .spring-row button { min-height:52px; min-width:52px; padding:6px 14px; border:2px solid #b98a4f; border-radius:12px; background:#fff7e2; color:#5a3c1d; font-size:19px; font-weight:900; box-shadow:0 3px 0 #8d6b3f55; }
 .scale-screen .spring-row button.selected { background:#f8ffe7; border-color:#197d73; }
 .scale-screen #spring-zero.is-zero { color:#1b6b3c; }
 .scale-screen .spring-eye-wrap { flex-direction:column; align-items:stretch; gap:0; max-width:260px; }
 .scale-screen #spring-eye { width:100%; height:48px; margin:0; accent-color:#21776e; }
-.scale-screen .spring-eye-labels { display:flex; justify-content:space-between; font-size:15px; font-weight:800; color:#523b23; }
+.scale-screen .spring-eye-labels { display:flex; justify-content:space-between; font-size:18px; font-weight:800; color:#523b23; }
 .scale-screen #spring-read { min-height:50px; font-size:18px; justify-self:start; }
-.scale-screen .spring-feedback { margin:4px 0 0; font-size:17px; font-weight:800; line-height:1.4; color:#244d47; word-break:keep-all; }
+.scale-screen .spring-feedback { margin:4px 0 0; font-size:19px; font-weight:800; line-height:1.4; color:#244d47; word-break:keep-all; }
 .scale-screen .spring-reads { display:flex; flex-wrap:wrap; gap:6px; }
-.scale-screen .spring-read { padding:4px 10px; border-radius:999px; background:#fff; border:2px solid #c7a267; font-size:15px; font-weight:800; color:#523b23; }
+.scale-screen .spring-read { padding:4px 10px; border-radius:999px; background:#fff; border:2px solid #c7a267; font-size:18px; font-weight:800; color:#523b23; }
 .scale-screen .spring-read.is-level { border-color:#287953; background:#d6f0d3; }
 @media (min-width:1600px) and (min-height:900px) {
   .scale-screen .spring-head p, .scale-screen .spring-feedback { font-size:21px; }
@@ -208,13 +208,13 @@
 /* 용수철저울 본 단계(2026-12-25): 영점·물체는 미리 맞춰 두고, 눈높이 예상 → 세 눈높이 읽기 → 내 예상 옆에 결과만 남긴다. */
 .scale-screen .spring-lab[data-step] .spring-controls > .spring-group { display:none; }
 .scale-screen .spring-ask { display:grid; gap:6px; }
-.scale-screen .spring-ask p { margin:0; font-size:19px; font-weight:900; color:#244d47; word-break:keep-all; }
+.scale-screen .spring-ask p { margin:0; font-size:22px; font-weight:900; color:#244d47; word-break:keep-all; }
 .scale-screen .spring-ask[hidden], .scale-screen #spring-read[hidden] { display:none; }
 .scale-screen .spring-ask button { min-width:96px; }
 .scale-screen .spring-ask button.is-seen { background:#eaf8e6; border-color:#287953; }
 .scale-screen .spring-ask button.is-seen::after { content:' ✓'; color:#1b6b3c; }
 .scale-screen .spring-ask button[aria-pressed="true"] { box-shadow:0 0 0 3px #21776e; }
 .scale-screen .spring-lab[data-step] .spring-feedback { font-size:max(18px, 1em); }
-.scale-screen .spring-verdict { margin:6px 0 0; padding:8px 12px; border-radius:12px; background:#eaf8e6; color:#145a37; font-size:19px; font-weight:800; line-height:1.4; word-break:keep-all; }
+.scale-screen .spring-verdict { margin:6px 0 0; padding:8px 12px; border-radius:12px; background:#eaf8e6; color:#145a37; font-size:20px; font-weight:800; line-height:1.4; word-break:keep-all; }
 .scale-screen .spring-verdict[hidden], .scale-screen #spring-finish[hidden] { display:none; }
-.scale-screen #spring-finish { min-height:48px; }
+.scale-screen #spring-finish { min-height:52px; font-size:20px; }

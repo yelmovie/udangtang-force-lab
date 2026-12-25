@@ -31,3 +31,9 @@ export function pushHall(hall: Hall, lane: HallLane, held: number, dt: number): 
 
 /** The door crate: a push only meets the stoppers. From this many blocked pushes on, the hint says where to look. */
 export const doorHintAfter = 2;
+
+/** Share of a held effort done `elapsed` ms after the press. A first frame stamped a little before the press (slow devices) counts as 0, not as a finished try. */
+export const holdShare = (elapsed: number, duration: number) => Math.max(0, elapsed) / duration;
+
+/** On coming back, the boxes count as passed only once a ramp was tried: a door that was only opened keeps both boxes in the way. */
+export const hallPassed = (gate: boolean, runs: number) => gate && runs > 0;
