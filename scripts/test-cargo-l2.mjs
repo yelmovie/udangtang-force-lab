@@ -95,8 +95,9 @@ test('saved orders keep only the valid delivered prefix', () => {
   assert.deepEqual(restore(saveWith({ orders: [] })).cargo.orders, []);
   assert.deepEqual(restore(saveWith({ orders: [1, 2, 3] })).cargo.orders, [1, 2, 3]);
   assert.deepEqual(restore(saveWith({ orders: [1, 2] })).cargo.orders, [1, 2]);
-  assert.deepEqual(restore(saveWith({ orders: [1, 3, 3] })).cargo.orders, [1], 'a forged step stops the prefix');
-  assert.deepEqual(restore(saveWith({ orders: [3, 2, 1] })).cargo.orders, []);
+  assert.deepEqual(restore(saveWith({ orders: [1, 3, 3] })).cargo.orders, [1, 3], 'a repeated step stops the prefix');
+  assert.deepEqual(restore(saveWith({ orders: [3, 2, 1] })).cargo.orders, [3, 2, 1], 'orders can be delivered in any sequence');
+  assert.deepEqual(restore(saveWith({ orders: [2, 4, 1] })).cargo.orders, [2], 'an unknown step stops the prefix');
   assert.deepEqual(restore(saveWith({ orders: [1, 2, 3, 3, 3] })).cargo.orders, [1, 2, 3]);
   assert.equal('orders' in restore(saveWith({ orders: 'all' })).cargo, false);
   assert.equal(cargo.ordersComplete([1, 2, 3]), true);
@@ -136,4 +137,17 @@ test('the hands-on request needs three loads in one action plus the opposite act
       assert.equal(cargo.cargoExplorationReady(mixed),false,'a full demonstration still has all six runs');
     }
   }
+});
+
+test('a visit shuffles the orders but never light→heavy; a miss first asks which way the crate must change', () => {
+  const ascending = cargo.cargoOrders.map(cargo.orderSolution).join();
+  for (const r of [0, .2, .5, .8, .99]) {
+    const seq = cargo.cargoOrderSequence(() => r);
+    assert.deepEqual([...seq].sort((a, b) => a.parts - b.parts), [...cargo.cargoOrders], 'same three orders');
+    assert.notEqual(seq.map(cargo.orderSolution).join(), ascending, `stepping up one force per order is not the answer (${r})`);
+  }
+  assert.equal(cargo.orderTurn('short'), 'more');
+  assert.equal(cargo.orderTurn('over'), 'less');
+  assert.equal(cargo.orderDelivered([2], cargo.cargoOrders[1]), true);
+  assert.equal(cargo.orderDelivered([2], cargo.cargoOrders[0]), false);
 });

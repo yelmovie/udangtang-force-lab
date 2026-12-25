@@ -1,4 +1,6 @@
 import { shownItems, wrapTabAtEnds } from './focusTrap';
+import { createChoiceLock, type ChoiceLock } from './choice-lock.js';
+import { spotAt } from './spot-read.js';
 export type LifeTool = 'lever' | 'ramp';
 /**
  * Sorting record for "생활 속 도구를 찾아요". `object` / `use` are readable lists rebuilt from `sorted`
@@ -28,17 +30,18 @@ export function introSentence(intro: LifeIntro | undefined): string {
 }
 
 /* ===== Picture cards: each one is a real use of a lever or a ramp. Art: public/assets/life-tools/{id}.webp (320x240). ===== */
-export type LifeCard = { id: string; name: string; tool: LifeTool; why: string; hint: string };
+/** `spot`: where the fulcrum or the slanted face is in the picture (fractions of 320x240, r of the width). */
+export type LifeCard = { id: string; name: string; tool: LifeTool; why: string; hint: string; spot: { id: string; x: number; y: number; r: number } };
 /** Mixed order so the tray never groups levers and ramps together. */
 export const lifeCards: LifeCard[] = [
-  { id: 'slide', name: '미끄럼틀', tool: 'ramp', why: '타는 면이 비스듬하게 놓인 빗면이에요. 높은 곳과 낮은 곳을 길고 비스듬한 면으로 이어요.', hint: '미끄럼틀의 타는 면이 어떻게 놓여 있는지 봐요.' },
-  { id: 'bottle-opener', name: '병따개', tool: 'lever', why: '뚜껑 위에 닿은 곳이 받침점이 되어, 긴 손잡이를 들면 작은 힘으로 뚜껑이 열려요.', hint: '병따개가 뚜껑에 닿아 받쳐지는 곳을 찾아봐요.' },
-  { id: 'seesaw', name: '시소', tool: 'lever', why: '가운데 받침점을 중심으로 움직여요. 받침점에서 멀리 누를수록 작은 힘으로 친구를 들어 올려요.', hint: '시소 가운데를 받치고 있는 곳이 보이나요?' },
-  { id: 'wheelchair-ramp', name: '휠체어 경사로', tool: 'ramp', why: '비스듬한 길을 따라 밀면 들어 올리지 않아도 적은 힘으로 문 앞까지 올라가요.', hint: '휠체어가 올라가는 길이 어떤 모양인지 봐요.' },
-  { id: 'mountain-road', name: '지그재그 산길', tool: 'ramp', why: '길을 비스듬히 돌려 길게 만들면 덜 가팔라서 적은 힘으로 올라가요.', hint: '산길이 꼭대기까지 곧장 가나요, 비스듬히 돌아가나요?' },
-  { id: 'claw-hammer', name: '장도리', tool: 'lever', why: '나무판에 닿은 머리가 받침점이 되어, 긴 손잡이를 당기면 작은 힘으로 못이 뽑혀요.', hint: '장도리 머리가 나무판에 닿아 받쳐지는 곳을 찾아봐요.' },
-  { id: 'truck-ramp', name: '트럭 경사판', tool: 'ramp', why: '무거운 짐을 들어 올리지 않고 비스듬한 판을 따라 적은 힘으로 밀어 올려요.', hint: '수레가 올라가는 판이 어떤 모양인지 봐요.' },
-  { id: 'scissors', name: '가위', tool: 'lever', why: '가운데 못이 받침점이에요. 종이를 못 가까이에 넣으면 작은 힘으로도 잘 잘려요.', hint: '가위 가운데 동그란 못을 찾아봐요.' },
+  { id: 'slide', name: '미끄럼틀', tool: 'ramp', why: '타는 면이 비스듬하게 놓인 빗면이에요. 높은 곳과 낮은 곳을 길고 비스듬한 면으로 이어요.', hint: '미끄럼틀의 타는 면이 어떻게 놓여 있는지 봐요.', spot: { id: 'slide', x: 0.62, y: 0.7, r: 0.17 } },
+  { id: 'bottle-opener', name: '병따개', tool: 'lever', why: '뚜껑 위에 닿은 곳이 받침점이 되어, 긴 손잡이를 들면 작은 힘으로 뚜껑이 열려요.', hint: '병따개가 뚜껑에 닿아 받쳐지는 곳을 찾아봐요.', spot: { id: 'bottle-opener', x: 0.25, y: 0.15, r: 0.09 } },
+  { id: 'seesaw', name: '시소', tool: 'lever', why: '가운데 받침점을 중심으로 움직여요. 받침점에서 멀리 누를수록 작은 힘으로 친구를 들어 올려요.', hint: '시소 가운데를 받치고 있는 곳이 보이나요?', spot: { id: 'seesaw', x: 0.5, y: 0.775, r: 0.09 } },
+  { id: 'wheelchair-ramp', name: '휠체어 경사로', tool: 'ramp', why: '비스듬한 길을 따라 밀면 들어 올리지 않아도 적은 힘으로 문 앞까지 올라가요.', hint: '휠체어가 올라가는 길이 어떤 모양인지 봐요.', spot: { id: 'wheelchair-ramp', x: 0.48, y: 0.74, r: 0.15 } },
+  { id: 'mountain-road', name: '지그재그 산길', tool: 'ramp', why: '길을 비스듬히 돌려 길게 만들면 덜 가팔라서 적은 힘으로 올라가요.', hint: '산길이 꼭대기까지 곧장 가나요, 비스듬히 돌아가나요?', spot: { id: 'mountain-road', x: 0.5, y: 0.47, r: 0.22 } },
+  { id: 'claw-hammer', name: '장도리', tool: 'lever', why: '나무판에 닿은 머리가 받침점이 되어, 긴 손잡이를 당기면 작은 힘으로 못이 뽑혀요.', hint: '장도리 머리가 나무판에 닿아 받쳐지는 곳을 찾아봐요.', spot: { id: 'claw-hammer', x: 0.7, y: 0.675, r: 0.09 } },
+  { id: 'truck-ramp', name: '트럭 경사판', tool: 'ramp', why: '무거운 짐을 들어 올리지 않고 비스듬한 판을 따라 적은 힘으로 밀어 올려요.', hint: '수레가 올라가는 판이 어떤 모양인지 봐요.', spot: { id: 'truck-ramp', x: 0.56, y: 0.6, r: 0.12 } },
+  { id: 'scissors', name: '가위', tool: 'lever', why: '가운데 못이 받침점이에요. 종이를 못 가까이에 넣으면 작은 힘으로도 잘 잘려요.', hint: '가위 가운데 동그란 못을 찾아봐요.', spot: { id: 'scissors', x: 0.47, y: 0.47, r: 0.08 } },
 ];
 export const lifeBaskets: Record<LifeTool, { name: string; idea: string }> = {
   lever: { name: '지레', idea: '받침점을 중심으로 막대가 움직여요' },
@@ -98,7 +101,7 @@ const hasFinal = (word: string) => { const code = word.charCodeAt(word.length - 
 export function lifeDropMessage(cardId: string, result: 'correct' | 'retry'): string {
   const card = lifeCard(cardId);
   if (!card) return '';
-  if (result === 'retry') return `다시 생각해요. 받침점이 있나요, 비스듬한 면이 있나요? ${card.hint}`;
+  if (result === 'retry') return `다시 생각해요. ${card.hint} 그림에서 받침점이나 비스듬한 면을 눌러요.`;
   return `맞아요! ${card.name}${hasFinal(card.name) ? '은' : '는'} ${card.tool === 'lever' ? '지레예요' : '빗면이에요'}. ${card.why}`;
 }
 export function lifePickMessage(cardId: string): string {
@@ -120,6 +123,11 @@ export function openLifeObservation(options: {
   let feedback: { text: string; tone: '' | 'correct' | 'retry' } = { text: '', tone: '' };
   let drag: { pointer: number; card: HTMLButtonElement; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
   let suppressClickUntil = 0;
+  // A card dropped in the wrong basket waits until the student finds its fulcrum or slanted face in the picture (common-kit choice-lock + spot-read).
+  // Session only; a card noted as missed but not yet filed comes back locked.
+  const locks = new Map<string, ChoiceLock>();
+  const lockFor = (id: string) => { if (!locks.has(id)) locks.set(id, createChoiceLock({ pick: ['lever', 'ramp'], look: ['spot'] })); return locks.get(id)!; };
+  for (const id of record.missed) { const card = lifeCard(id); if (card && !record.sorted.includes(id)) lockFor(id).press(card.tool === 'lever' ? 'ramp' : 'lever', { missed: true }); }
   const image = (id: string) => `<img src="${import.meta.env.BASE_URL}assets/life-tools/${id}.webp" alt="" width="320" height="240" draggable="false">`;
   const modal = document.createElement('div');
   modal.className = 'modal-layer life-layer';
@@ -164,6 +172,7 @@ export function openLifeObservation(options: {
       const button = cardButton(card.id)!;
       button.disabled = record.sorted.includes(card.id);
       button.setAttribute('aria-pressed', String(selected === card.id));
+      button.classList.toggle('is-locked', !!locks.get(card.id)?.locked);
     }
     for (const tool of ['lever', 'ramp'] as const) {
       const list = basketBox(tool).querySelector<HTMLElement>('.life-basket-items')!;
@@ -201,6 +210,11 @@ export function openLifeObservation(options: {
     if (next) cardButton(next.id)?.focus({ preventScroll: true });
   };
   const drop = (cardId: string, basket: LifeTool) => {
+    if (record.sorted.includes(cardId)) return;
+    if (lockFor(cardId).press(basket, { missed: lifeCard(cardId)?.tool !== basket }) === 'block') {
+      selected = ''; feedback = { text: `먼저 ${lifeCard(cardId)?.name ?? ''} 그림에서 받침점이나 비스듬한 면을 찾아 눌러요.`, tone: 'retry' };
+      render(); flash(cardButton(cardId)?.closest('.life-slot'), 'is-retry'); cardButton(cardId)?.focus({ preventScroll: true }); return;
+    }
     const outcome = dropLifeCard(record, cardId, basket);
     if (!outcome) return;
     record = outcome.record;
@@ -211,6 +225,18 @@ export function openLifeObservation(options: {
     if (outcome.result === 'correct') { flash(basketBox(basket), 'is-got'); flash(modal.querySelector(`[data-filed="${cardId}"]`), 'is-new'); }
     else { flash(basketBox(basket), 'is-miss'); flash(cardButton(cardId)?.closest('.life-slot'), 'is-retry'); }
     focusAfterDrop(cardId, outcome.result);
+  };
+  /** A tap on a locked card is a look at its picture: only the fulcrum or the slanted face opens it. Keyboard Enter counts as a look. */
+  const look = (button: HTMLButtonElement, event: MouseEvent) => {
+    const card = lifeCard(button.dataset.card!)!, img = button.querySelector('img')!.getBoundingClientRect();
+    const w = Math.min(img.width, img.height * 4 / 3), h = w * 3 / 4, left = img.left + (img.width - w) / 2, top = img.top + (img.height - h) / 2;
+    const found = event.detail === 0 || !!spotAt([card.spot], (event.clientX - left) / w, (event.clientY - top) / h, w, h);
+    if (!found) { feedback = { text: `그곳은 아니에요. ${card.hint}`, tone: 'retry' }; render(); flash(button.closest('.life-slot'), 'is-retry'); return; }
+    lockFor(card.id).press('spot');
+    selected = card.id;
+    feedback = { text: event.detail === 0 ? `그림을 다시 봤어요. ${card.hint} 알맞은 바구니에 놓아요.` : `찾았어요! 여기가 ${card.tool === 'lever' ? '받침점' : '비스듬한 면'}이에요. 알맞은 바구니에 놓아요.`, tone: 'correct' };
+    render();
+    if (event.detail === 0) basketBox('lever').querySelector<HTMLButtonElement>('button')!.focus();
   };
   const pick = (cardId: string) => {
     selected = selected === cardId ? '' : cardId;
@@ -277,6 +303,7 @@ export function openLifeObservation(options: {
       render(); return;
     }
     const card = target.closest<HTMLButtonElement>('.life-tool');
+    if (card && lockFor(card.dataset.card!).locked) { look(card, event); return; }
     if (card) {
       pick(card.dataset.card!);
       // Keyboard: Enter on a card jumps to the lever basket; Tab reaches the ramp basket.

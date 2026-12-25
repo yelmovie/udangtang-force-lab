@@ -137,3 +137,11 @@ test('a chip chosen with the earlier wording stays chosen after the A13 rewordin
   assert.equal(ramp.intro.help, '길게 돌아 적은 힘으로 올라가게');
   assert.equal(life.retainLifeObservation(JSON.parse(JSON.stringify({ ...all, intro: { card: 'seesaw', where: '', help: '아무 말', note: '' } }))).intro.help, '', 'unknown wording is still dropped');
 });
+
+test('each card has one picture spot (fulcrum or slanted face) that opens it after a wrong basket', () => {
+  for (const card of life.lifeCards) {
+    assert.equal(card.spot.id, card.id);
+    assert.ok(card.spot.x > 0 && card.spot.x < 1 && card.spot.y > 0 && card.spot.y < 1 && card.spot.r > 0 && card.spot.r <= .22, card.id);
+  }
+  for (const card of life.lifeCards) assert.ok(life.lifeDropMessage(card.id, 'retry').length <= 80, card.id);
+});

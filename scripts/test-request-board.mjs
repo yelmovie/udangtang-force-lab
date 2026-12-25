@@ -108,6 +108,7 @@ test('only requests solved since the last village visit count as new', () => {
 test('thank-you lines name what the student did', () => {
   const save = solveAll(state.freshSave());
   assert.equal(board.requestThanks(save, 'cargo'), '고마워요! 부품 5개 상자를 큰 힘으로 딱 멈춰 줬어요. 덕분에 오븐을 고쳐서 빵을 다시 구워요.');
+  assert.match(board.requestThanks({ ...save, cargo: { ...save.cargo, orders: [3, 1, 2] } }, 'cargo'), /부품 3개 상자를 /, 'shuffled deliveries name the last order delivered');
   assert.match(board.requestThanks(save, 'balance'), /수평대로 비교해서 .*무거운 기둥 부품을 2번 모두 찾아 줬어요/);
   assert.match(board.requestThanks(save, 'scale'), /저울로 재서 47 g, 42 g짜리 가짜 부품을 가려내 줬어요/);
   assert.match(board.requestThanks(save, 'workshop'), /가벼운 화물, 보통 화물, 무거운 화물을 모두 올려 줬어요/);

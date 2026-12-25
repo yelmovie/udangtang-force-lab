@@ -214,6 +214,9 @@
 .scale-screen .spring-ask button.is-seen { background:#eaf8e6; border-color:#287953; }
 .scale-screen .spring-ask button.is-seen::after { content:' ✓'; color:#1b6b3c; }
 .scale-screen .spring-ask button[aria-pressed="true"] { box-shadow:0 0 0 3px #21776e; }
+.scale-screen .spring-ask button.is-look { background:#fff1c9; border-color:#c77d00; animation:scale-card-recheck 1.2s ease-in-out 2; }
+.scale-screen .spring-ask [data-value]:disabled { opacity:.55; }
+@media (prefers-reduced-motion: reduce) { .scale-screen .spring-ask button.is-look { animation:none; } }
 .scale-screen .spring-lab[data-step] .spring-feedback { font-size:max(18px, 1em); }
 .scale-screen .spring-verdict { margin:6px 0 0; padding:8px 12px; border-radius:12px; background:#eaf8e6; color:#145a37; font-size:20px; font-weight:800; line-height:1.4; word-break:keep-all; }
 .scale-screen .spring-verdict[hidden], .scale-screen #spring-finish[hidden] { display:none; }

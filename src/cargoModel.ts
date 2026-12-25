@@ -53,16 +53,31 @@ export function orderSolution(order: CargoOrder): ForceLevel | null {
   return ([1, 2, 3] as const).find(force => orderResult(order, cargoDistance(order.parts, force)) === 'hit') ?? null;
 }
 
-/** Saved orders are the delivering force step per order, in order. Keep only the valid prefix. */
+/** Saved orders are the delivering force steps in delivery order. Each order has its own step (1·2·3),
+ * so the steps also say which orders are done. Keep the valid prefix: known steps, each once. */
 export function retainCargoOrders(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
+  const solutions: unknown[] = cargoOrders.map(orderSolution);
   const kept: number[] = [];
-  for (const [index, order] of cargoOrders.entries()) {
-    if (value[index] !== orderSolution(order)) break;
-    kept.push(value[index]);
+  for (const force of value) {
+    if (!solutions.includes(force) || kept.includes(force)) break;
+    kept.push(force);
   }
   return kept;
 }
+
+export const orderDelivered = (orders: readonly number[], order: CargoOrder) => orders.includes(orderSolution(order) ?? 0);
+
+/** One visit's delivery sequence: any order but light→heavy, so raising the force one step per order is not the answer. */
+export function cargoOrderSequence(random: () => number = Math.random): CargoOrder[] {
+  const list = [...cargoOrders];
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  if (list.every((order, i) => order === cargoOrders[i])) list.push(list.shift()!);
+  return list;
+}
+
+/** After a miss the student first says which way the crate must change: a short stop must go further, an overshoot less far. */
+export const orderTurn = (result: Exclude<OrderResult, 'hit'>): 'more' | 'less' => result === 'short' ? 'more' : 'less';
 
 export function ordersComplete(orders: readonly number[] | undefined): boolean {
   return !!orders && orders.length >= cargoOrders.length;

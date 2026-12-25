@@ -6,6 +6,7 @@ import { mountCompanion } from '../sprites';
 import { mountCorgiHint } from '../corgiHint';
 import { missionProgressMarkup, setMissionProgress } from '../missionProgress';
 import { scaleActivityMeasurements, scaleExplorationReady, comparisonParts, emptyScaleReading, fakeDiscoveryText, fakeHint, fakeLabels, fakeLayout, fakeRequestComplete, fakeRounds, fakeSummary, judgeFakePick, nextFakeRound, recordFakePick, recordScaleRun, scaleComparison, scaleConclusion, recordSpringRead, springDone, springEyeLabels, springHint, springObjects, springParallax, springReading, springStartOffset, springSummary, turnSpringScrew, type EyeLevel, type FakeMeasurement, type SpringRead } from '../scaleModel';
+import { createChoiceLock } from '../choice-lock.js';
 import { requestOpenLabel, showRequestLetter } from '../requestLetter';
 import { predictionRecap } from '../inquiryPlan';
 import { autoDemoSettingChange, autoPause, autoWait, syncAutoButton } from '../autoPlay';
@@ -19,6 +20,8 @@ const props: Record<string,{name:string;file:string}> = {
 const fakeIndex = (id:string) => id.startsWith('fake:') ? Number(id.slice(5)) : -1;
 const nameOf = (id:string) => fakeIndex(id)>=0 ? `${fakeLabels[fakeIndex(id)]} 부품` : props[id].name;
 const eyes:EyeLevel[]=['above','level','below'];
+/** The three numbers the orange model can seem to show (above, front, below): the student picks the one the pointer meets. */
+const springChoices=eyes.map(eye=>springReading('orange',eye,0)).sort((a,b)=>a-b);
 const partArt = (id:string) => fakeIndex(id)>=0 ? `<img src="/assets/game/nut.webp" alt="" draggable="false"><b class="fake-tag" aria-hidden="true">${fakeLabels[fakeIndex(id)]}</b>` : `<img src="/assets/game/${props[id].file}.webp" alt="" draggable="false">`;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Result popup: what one finished try showed, the records to compare, and one question to answer. Questions are not saved.
@@ -94,7 +97,8 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
             <div class="spring-group"><span>③ 흔들림</span><strong id="spring-swing"></strong></div>
             <div class="spring-group"><span>④ 눈높이</span><div class="spring-row spring-eye-wrap"><input type="range" id="spring-eye" min="0" max="2" step="1" value="1" aria-label="눈높이: 위, 정면, 아래"><div class="spring-eye-labels" aria-hidden="true"><span>위</span><span>정면</span><span>아래</span></div></div></div>
             <div class="spring-ask" id="spring-guess" hidden><p>어디서 보면 숫자가 가장 클까요?</p><div class="spring-row">${eyes.map(eye=>`<button type="button" data-guess="${eye}">${springEyeLabels[eye]}</button>`).join('')}</div></div>
-            <div class="spring-ask" id="spring-look" hidden><p>눈을 옮기면 바로 읽어요</p><div class="spring-row">${eyes.map(eye=>`<button type="button" data-look="${eye}">${springEyeLabels[eye]} 보기</button>`).join('')}</div></div>
+            <div class="spring-ask" id="spring-look" hidden><p>눈을 옮겨 바늘을 봐요</p><div class="spring-row">${eyes.map(eye=>`<button type="button" data-look="${eye}">${springEyeLabels[eye]} 보기</button>`).join('')}</div></div>
+            <div class="spring-ask" id="spring-value" hidden><p>바늘이 가리키는 눈금은 몇 g일까요?</p><div class="spring-row">${springChoices.map(value=>`<button type="button" data-value="${value}">${value} g</button>`).join('')}</div></div>
             <button class="button button-primary" id="spring-read">⑤ 눈금 읽기</button>
             <p class="spring-verdict" id="spring-verdict" hidden></p>
             <button class="button button-primary" id="spring-finish" hidden>비교 기록 저장 →</button>
@@ -144,6 +148,9 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   // After the fake-part request a first-time student reads one object at three eye levels before saving (main flow).
   // The guess is session play; readings use the saved springReads. Finished saves and the auto demo skip it.
   let eyeGuess:EyeLevel|null=null;
+  // Last check: a look shows the dial, the student picks the number; a wrong pick waits for another look (common-kit choice-lock).
+  let eyePending:EyeLevel|null=null;
+  const valueLock=createChoiceLock({pick:springChoices.map(String),look:eyes});
   const eyeReads=()=>(state.springReads??[]).filter(r=>r.object==='orange'&&r.zeroed);
   const eyeStepDone=()=>(['above','level','below'] as const).every(eye=>eyeReads().some(r=>r.eye===eye));
   const lastStepText='마지막으로 용수철저울 눈금을 읽어요';
@@ -491,7 +498,9 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     spring.querySelector('#spring-badge')!.textContent=step ? done ? '마지막 확인 ✓' : '마지막 확인' : springDone(reads) ? '선택 탐구 완료 ✓' : '선택 탐구';
     spring.querySelector<HTMLElement>('#spring-guess')!.hidden=!step||!!eyeGuess||done;
     spring.querySelector<HTMLElement>('#spring-look')!.hidden=!step||!eyeGuess&&!done;
-    spring.querySelectorAll<HTMLButtonElement>('[data-look]').forEach(button=>{ const seen=eyeReads().some(r=>r.eye===button.dataset.look); button.classList.toggle('is-seen',seen); button.setAttribute('aria-pressed',String(button.dataset.look===springEye&&seen)); });
+    spring.querySelectorAll<HTMLButtonElement>('[data-look]').forEach(button=>{ const seen=eyeReads().some(r=>r.eye===button.dataset.look); button.classList.toggle('is-seen',seen); button.classList.toggle('is-look',valueLock.locked&&button.dataset.look===eyePending); button.setAttribute('aria-pressed',String(button.dataset.look===springEye&&(seen||button.dataset.look===eyePending))); });
+    spring.querySelector<HTMLElement>('#spring-value')!.hidden=!step||done||!eyePending||eyeReads().some(r=>r.eye===eyePending);
+    spring.querySelectorAll<HTMLButtonElement>('[data-value]').forEach(button=>{ button.disabled=valueLock.locked; });
     spring.querySelector('#spring-steps')!.textContent=step ? '예상하기 → 위·정면·아래에서 보기 → 비교하기' : '영점 나사 → 물체 걸기 → 멈출 때까지 기다리기 → 정면에서 읽기';
     const top=eyeReads().reduce<SpringRead|null>((a,r)=>!a||r.value>a.value ? r : a,null);
     const verdict=spring.querySelector<HTMLElement>('#spring-verdict')!;
@@ -528,7 +537,18 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
       springFeedback=`내 예상: ${springEyeLabels[eyeGuess]}. 세 번 봐요.`;
       renderSpring(); spring.querySelector<HTMLElement>('[data-look]')!.focus({preventScroll:true}); return;
     }
-    if(button.dataset.look) { springEye=button.dataset.look as EyeLevel; readSpring(); return; }
+    if(button.dataset.look) {
+      springEye=button.dataset.look as EyeLevel;
+      if(spring.dataset.step===undefined) { readSpring(); return; }
+      lookSpring(); return;
+    }
+    if(button.dataset.value&&eyePending) {
+      const value=Number(button.dataset.value), label=`「${springEyeLabels[eyePending]} 보기」`;
+      const result=valueLock.press(button.dataset.value,{missed:value!==springReading(springObject,eyePending,springOffset)});
+      if(result==='lock') { springFeedback=`${value} g이 아니에요. ${label}를 다시 눌러 바늘을 봐요.`; context.sound(340); renderSpring(); spring.querySelector<HTMLElement>(`[data-look="${eyePending}"]`)!.focus({preventScroll:true}); return; }
+      if(result==='block') return;
+      springEye=eyePending; eyePending=null; readSpring(); return;
+    }
     if(button.id==='spring-finish') { closeSpring(); if(canFinish()) finish.click(); return; }
     if(button.id==='spring-screw-up'||button.id==='spring-screw-down') {
       springOffset=turnSpringScrew(springOffset,button.id==='spring-screw-up' ? -1 : 1);
@@ -542,6 +562,14 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     }
     if(button.id==='spring-read') readSpring();
   },{signal:events.signal});
+  /** Last check: show the dial from this eye; the number is named only after the student picks it. */
+  function lookSpring() {
+    const seen=eyeReads().find(r=>r.eye===springEye);
+    eyePending=seen ? null : springEye;
+    const opened=valueLock.press(springEye)==='open';
+    springFeedback=seen ? `${springEyeLabels[springEye]} 보면 ${seen.value} g이었어요.` : opened ? '다시 봤어요. 바늘이 가리키는 눈금을 골라요.' : `${springEyeLabels[springEye]} 보고 있어요. 바늘이 가리키는 눈금을 골라요.`;
+    context.sound(470); renderSpring();
+  }
   function readSpring() {
     {
       const read={object:springObject,eye:springEye,value:springReading(springObject,springEye,springOffset),zeroed:springOffset===0,offset:springOffset};

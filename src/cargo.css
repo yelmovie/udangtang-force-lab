@@ -487,3 +487,10 @@
 .cargo-scene[data-delivery] .rail-ticks { background-color:#fff6e3b8; }
 .cargo-delivery-meta, .cargo-delivery-count { font-size:clamp(18px, 1.5vw, 22px); }
 .cargo-delivery-note, .cargo-delivery-summary { font-size:clamp(18px, 1.65vw, 25px); }
+/* 빗나간 뒤 「더/덜」을 틀리면 볼 곳: 멈춘 상자와 노란 칸 (2026-12-26) */
+.cargo-turn{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.cargo-turn[hidden]{display:none}
+.cargo-turn>strong{font-size:18px;color:#5a2f06;word-break:keep-all}
+.cargo-turn .segmented button{min-height:56px;padding:8px 14px;font-size:var(--text-button)}
+.cargo-turn [data-turn-look]{min-height:52px;font-size:18px}
+.cargo-turn [data-turn]:disabled{opacity:.55}
+.cargo-look-stop .cargo-object,.cargo-look-stop .cargo-target-zone{outline:4px solid #ffb547;outline-offset:4px;border-radius:10px}

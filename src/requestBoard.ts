@@ -1,5 +1,5 @@
 import type { SaveData } from './state';
-import { cargoManualEvidence, cargoForceNames, cargoOrders, ordersComplete } from './cargoModel';
+import { cargoManualEvidence, cargoForceNames, cargoOrders, orderSolution, ordersComplete } from './cargoModel';
 import { balanceExplorationReady, mysteryComplete, mysteryRoundCount } from './balanceModel';
 import { scaleExplorationReady, fakeRequestComplete, fakeRounds } from './scaleModel';
 import { workshopExplorationReady, workshopCargos, workshopL2Complete } from './workshopModel';
@@ -75,10 +75,11 @@ export function newlySolved(before: readonly RequestStage[] | undefined, after: 
 /** The client's thank-you, naming what the student actually did in the request. */
 export function requestThanks(save: SaveData, stage: RequestStage): string {
   if (stage === 'cargo') {
-    const orders = save.cargo?.orders ?? [];
-    const index = Math.max(0, Math.min(orders.length, cargoOrders.length) - 1);
-    const force = cargoForceNames[(orders[index] ?? 3) - 1] ?? cargoForceNames[2];
-    return `고마워요! 부품 ${cargoOrders[index].parts}개 상자를 ${force}으로 딱 멈춰 줬어요. 덕분에 오븐을 고쳐서 빵을 다시 구워요.`;
+    // The last delivered step names its order: orders can be delivered in any sequence.
+    const step = save.cargo?.orders?.at(-1) ?? 3;
+    const order = cargoOrders.find(item => orderSolution(item) === step) ?? cargoOrders[cargoOrders.length - 1];
+    const force = cargoForceNames[step - 1] ?? cargoForceNames[2];
+    return `고마워요! 부품 ${order.parts}개 상자를 ${force}으로 딱 멈춰 줬어요. 덕분에 오븐을 고쳐서 빵을 다시 구워요.`;
   }
   if (stage === 'balance') return `고마워요! 수평대로 비교해서 똑같이 생긴 상자 속 무거운 기둥 부품을 ${mysteryRoundCount}번 모두 찾아 줬어요. 이제 다리를 튼튼하게 고칠 수 있어요.`;
   if (stage === 'scale') return `고마워요! 저울로 재서 ${fakeRounds.map(round => `${round.fake} g`).join(', ')}짜리 가짜 부품을 가려내 줬어요. 눈으로는 정말 몰랐거든요.`;

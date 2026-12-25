@@ -25,6 +25,7 @@
 .life-tool:hover { border-color:#97c7b5; }
 .life-tool[aria-pressed="true"] { border-color:#0d7073; background:#e2f3ec; box-shadow:0 0 0 4px #0d707333, 0 4px 0 #0d7073; transform:translateY(-3px); }
 .life-tool.is-lifted { opacity:.35; }
+.life-tool.is-locked { border-color:#e08a00; background:#fff4dc; cursor:crosshair; }
 .life-tool:disabled { visibility:hidden; }
 .life-basket { --basket:#0d7073; --basket-soft:#e3f3ee; --basket-text:#0d5b5d; --basket-ring:#0d707340; grid-area:lever; display:flex; flex-direction:column; gap:8px; min-width:0; padding:8px; border:3px dashed var(--basket); border-radius:22px; background:var(--basket-soft); cursor:pointer; transition:transform .15s ease, box-shadow .15s ease, background .15s ease; }
 .life-basket.is-ramp { --basket:#c46f16; --basket-soft:#fff0dc; --basket-text:#844407; --basket-ring:#c46f1640; grid-area:ramp; }

@@ -30,6 +30,8 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
   // save.levels.workshop; misses and traces are session play for the current cargo.
   const levelRecord = () => context.save.levels?.workshop;
   let level: 1 | 2 = workshopExplorationReady(state) && !!levelRecord() && !workshopL2Complete(levelRecord()) ? 2 : 1;
+  // The request starts from '직접 들기' so the student picks a tool for each cargo; level 1 leaves the last tool selected.
+  if (level === 2) tool = 'direct';
   let nextCargoReady = false;
   let misses = 0, waiting = false, sliding = false, stalled = false, slideFrame = 0, waitTimer = 0;
   let traces: { label: string; tool: WorkshopTool | 'direct'; result: WorkshopL2Result }[] = [];
@@ -313,7 +315,7 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     context.save.levels = { ...context.save.levels, workshop: levelRecord() ?? { cleared: [], attempts: 0 } };
     context.commit(); context.sound(520);
     level = 2; misses = 0; traces = []; cargo = savedCargo();
-    configure(tool === 'direct' ? 'lever' : tool);
+    configure('direct');
     setFeedback(`공방 친구의 의뢰! 먼저 ${workshopCargos[cargoIndex()].label}이에요. 지레나 빗면 설계를 골라 콩이의 힘 안에서 올려 봐요.`);
   }
   /** One level 2 try: success clears the cargo; a miss stalls, slides back and leaves red cells. */

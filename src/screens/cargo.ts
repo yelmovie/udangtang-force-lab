@@ -5,7 +5,8 @@ import { autoDemoSettingChange } from '../autoPlay';
 import { showPredictionChip } from '../predictionChip';
 import { requestOpenLabel, showRequestLetter } from '../requestLetter';
 import { corgiHintButton, mountCorgiHint } from '../corgiHint';
-import { cargoActionCompared, cargoExplorationReady, cargoLoads, cargoManualEvidence, cargoDistance, cargoForceNames, cargoOrders, orderHint, orderResult, orderSolution, ordersComplete, type ForceLevel, type OrderResult } from '../cargoModel';
+import { cargoActionCompared, cargoExplorationReady, cargoLoads, cargoManualEvidence, cargoDistance, cargoForceNames, cargoOrders, cargoOrderSequence, orderDelivered, orderHint, orderResult, orderSolution, orderTurn, ordersComplete, type ForceLevel, type OrderResult } from '../cargoModel';
+import { createChoiceLock } from '../choice-lock.js';
 import type { CargoRun } from '../state';
 import '../cargo.css';
 import { cargoOrdersMarkup, cargoPopupMarkup, cargoScreenMarkup, cargoTracesMarkup, cargoTrackCells, imagePath } from './cargoMarkup';
@@ -90,6 +91,9 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     const deliveryFinish = root.querySelector<HTMLButtonElement>('#cargo-delivery-finish')!;
     const forceGroup = root.querySelector<HTMLElement>('.cargo-force')!;
     const forceButtons = [...forceGroup.querySelectorAll<HTMLButtonElement>('[data-force]')];
+    const turnBox = root.querySelector<HTMLElement>('.cargo-turn')!;
+    const turnButtons = [...turnBox.querySelectorAll<HTMLButtonElement>('[data-turn]')];
+    const turnLook = turnBox.querySelector<HTMLButtonElement>('[data-turn-look]')!;
     const manualDelivery = () => level === 2 && !autoPlaying && !demoDeliveryAttempt && !demoDeliveryResult;
     const hint = mountCorgiHint(root, {
         now: () => stepText(),
@@ -118,7 +122,18 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     const forceName = (f: ForceLevel) => cargoForceNames[f - 1];
     const orders = () => state.orders ?? [];
     const deliveredAll = () => ordersComplete(state.orders);
-    const currentOrder = () => cargoOrders[Math.min(orders().length - Number(nextOrderReady), cargoOrders.length - 1)];
+    // Hands-on deliveries come in a shuffled sequence for this visit; the auto demo keeps the light→heavy sequence.
+    const sequence = cargoOrderSequence();
+    const orderList = () => autoPlaying ? cargoOrders : sequence;
+    const lastDelivered = () => cargoOrders.find(order => orderSolution(order) === orders().at(-1));
+    const currentOrder = () => (nextOrderReady ? undefined : orderList().find(order => !orderDelivered(orders(), order))) ?? lastDelivered() ?? orderList()[0];
+    // After a hands-on miss the tried step stays off for this order and the student first says 「더 가야 / 덜 가야」.
+    // A wrong answer waits for a look at where the crate stopped (common-kit choice-lock). Session only.
+    let turnOpen = false;
+    const triedForces = new Set<ForceLevel>();
+    const newTurnLock = () => createChoiceLock({ pick: ['more', 'less'], look: ['stop'] });
+    let turnLock = newTurnLock();
+    const asking = () => turnOpen && manualDelivery() && !!deliveryResult && deliveryResult.outcome !== 'hit';
     const shownParts = () => level === 2 ? currentOrder().parts : state.parts;
     /** The tap button's own words, also quoted by the drag hint. Level 2 always pushes. */
     const tapLabel = () => level === 1 && state.action === 'pull' ? '눌러서 당기기' : '눌러서 밀기';
@@ -214,6 +229,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         if (deliveredAll()) return '같은 곳까지 보내려면 무거운 상자에 더 큰 힘이 필요해요.';
         if (busy) return `${forceName(force!)}으로 출발했어요!`;
         if (deliveryResult?.outcome === 'hit') return '배달 성공! 상자가 노란 칸에 멈췄어요.';
+        if (asking()) return turnLock.locked ? '상자가 멈춘 곳과 노란 칸을 다시 봐요.' : '노란 칸에 딱 멈추지 않았어요. 상자가 어디에 멈췄나요?';
         if (deliveryResult) return orderHint(deliveryResult.outcome);
         return '어떤 힘으로 밀면 노란 칸에 멈출까요?';
     }
@@ -241,7 +257,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
             deliveryTrail.style.width = trailSpan(deliveryResult.distance);
         }
         deliverySummary.hidden = !done;
-        if (done) deliverySummary.textContent = cargoOrders.map((order, i) => `${order.parts}개 → ${forceName(orders()[i] as ForceLevel)}`).join('  ·  ');
+        if (done) deliverySummary.textContent = cargoOrders.map(order => `${order.parts}개 → ${forceName(orderSolution(order)!)}`).join('  ·  ');
     }
     function stepText() {
         if (busy) return level === 1 ? '같은 힘으로 출발! 어디서 멈출까?' : `${forceName(force!)}으로 출발!`;
@@ -298,13 +314,17 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
             button.classList.toggle('selected', selected);
             if (delivering) button.removeAttribute('aria-pressed');
             else button.setAttribute('aria-pressed', String(selected));
-            button.disabled = locked || deliveredAll();
+            button.disabled = locked || deliveredAll() || (delivering && triedForces.has(Number(button.dataset.force) as ForceLevel));
         }
         const comparing = manualComparison();
         root.querySelectorAll<HTMLElement>('.cargo-dock [data-level]').forEach(part => { part.hidden = comparing || Number(part.dataset.level) !== level; });
-        if (delivering) forceGroup.hidden = nextOrderReady || deliveredAll();
-        const cards = cargoOrders.map((order, i) => {
-            const done = orders()[i] as ForceLevel | undefined, now = !done && !nextOrderReady && i === orders().length;
+        if (delivering) forceGroup.hidden = nextOrderReady || deliveredAll() || asking();
+        turnBox.hidden = !asking();
+        turnButtons.forEach(b => { b.disabled = turnLock.locked || busy; });
+        turnLook.hidden = !turnLock.locked;
+        field.classList.toggle('cargo-look-stop', asking() && turnLock.locked);
+        const cards = orderList().map((order, i) => {
+            const done = orderDelivered(orders(), order) ? orderSolution(order)! : undefined, now = !done && !nextOrderReady && order === currentOrder();
             return `<span class="cargo-order-card" data-state="${done ? 'done' : now ? 'now' : 'wait'}" aria-label="주문 ${i + 1}, 부품 ${order.parts}개${done ? `, ${forceName(done)}으로 배달 완료` : now ? ', 지금 배달할 주문' : ''}"><small>주문 ${i + 1}</small><b>부품 ${order.parts}개</b>${done ? `<em>✓ ${forceName(done)}</em>` : ''}</span>`;
         }).join('');
         // Re-render only on change so the current order's pop animation plays once.
@@ -435,6 +455,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         const order = currentOrder(), result = orderResult(order, distance);
         if (!auto) deliveryResult = { distance, outcome: result };
         if (result === 'hit') {
+            turnOpen = false;
             state.orders = [...orders(), push];
             context.commit();
             context.sound(780, auto ? 1 : streakTone(true));
@@ -460,21 +481,22 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
             nextOrder.focus({ preventScroll: true });
             return;
         }
-        if (!auto) streakTone(false);
+        if (!auto) { streakTone(false); turnOpen = true; turnLock = newTurnLock(); triedForces.add(push); force = null; turnBox.querySelector('.segmented')!.append(...(Math.random() < .5 ? turnButtons : [...turnButtons].reverse())); }
         context.sound(600);
         setActorMood('observe');
         feedback = deliveryHint();
         update();
-        if (!auto) forceButtons[push - 1].focus({ preventScroll: true });
+        if (!auto) turnBox.querySelector<HTMLButtonElement>('[data-turn]')!.focus({ preventScroll: true });
     }
     nextOrder.addEventListener('click', () => {
         if (!nextOrderReady || busy || autoPlaying) return;
         // The force buttons appear where this button was: a double tap must not start the next delivery.
         suppressClickUntil = performance.now() + 400;
+        const before = lastDelivered();
         nextOrderReady = waiting = false;
-        force = null; deliveryResult = null;
+        force = null; deliveryResult = null; turnOpen = false; triedForces.clear();
         resetCrate();
-        feedback = `다음은 부품 ${currentOrder().parts}개! 더 무거워요.`;
+        feedback = `다음은 부품 ${currentOrder().parts}개! ${currentOrder().parts > (before?.parts ?? 0) ? '더 무거워요.' : '더 가벼워요.'}`;
         update();
         deliveryTitle.focus({ preventScroll: true });
     }, { signal: events.signal });
@@ -489,7 +511,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     }
     function enterOrders() {
         if (!finding || !ready() || busy || waiting || drag || level!==1) return;
-        level = 2; force = null; deliveryResult = null; needsSetup = false;
+        level = 2; force = null; deliveryResult = null; needsSetup = false; turnOpen = false; triedForces.clear();
         // ‘배달 시작’ sits over the force buttons: a double tap must not send the first crate.
         suppressClickUntil = performance.now() + 400;
         closePopup();
@@ -516,6 +538,27 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
             void experiment(travel());
         }, { signal: events.signal });
     }
+    for (const button of turnButtons) {
+        button.addEventListener('click', () => {
+            if (!asking() || busy || !deliveryResult || deliveryResult.outcome === 'hit') return;
+            const said = button.dataset.turn as 'more' | 'less', outcome = deliveryResult.outcome;
+            const gate = turnLock.press(said, { missed: said !== orderTurn(outcome) });
+            if (gate === 'block') return;
+            if (gate === 'lock') { context.sound(340); feedback = '상자가 멈춘 곳과 노란 칸을 다시 봐요. 「멈춘 곳 다시 보기」를 눌러요.'; update(); turnLook.focus({ preventScroll: true }); return; }
+            turnOpen = false; context.sound(620);
+            feedback = orderHint(outcome);
+            update();
+            forceButtons.find(b => !b.disabled)?.focus({ preventScroll: true });
+        }, { signal: events.signal });
+    }
+    turnLook.addEventListener('click', () => {
+        if (!asking() || !deliveryResult) return;
+        turnLock.press('stop');
+        if (!reducedMotion()) for (const el of [crate, root.querySelector('.cargo-target-zone')]) el?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 500 });
+        feedback = `상자는 ${deliveryResult.distance}칸에서 멈췄어요. 노란 칸과 견주어 다시 골라요.`;
+        update();
+        turnBox.querySelector<HTMLButtonElement>('[data-turn]')!.focus({ preventScroll: true });
+    }, { signal: events.signal });
     ordersOpen.addEventListener('click', () => {
         if (requestCta.hidden || drag || !ready()) return;
         closePopup();
@@ -756,7 +799,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         const title = asking ? (context.autoDemoEnabled() ? '더 멀리 간 상자는 어느 쪽일까?' : '세 상자가 간 거리') : run ? `부품 ${run.parts}개 상자를 ${run.action === 'push' ? '밀었더니' : '당겼더니'} ${run.distance}칸 갔어요` : '같은 힘으로 몇 칸 갔을까?';
         const hint = nextHint();
         const leavingDemo = showDemo && asking;
-        openPopup(label, title, `<div class="cargo-record">${cargoTracesMarkup(comparisonRun, directionText)}${questionMarkup()}${level === 2 ? cargoOrdersMarkup(orders(), forceName) : ''}${hint ? `<p class="cargo-popup-next">${hint}</p>` : ''}</div>`, leavingDemo ? () => {
+        openPopup(label, title, `<div class="cargo-record">${cargoTracesMarkup(comparisonRun, directionText)}${questionMarkup()}${level === 2 ? cargoOrdersMarkup(orders(), forceName, orderList()) : ''}${hint ? `<p class="cargo-popup-next">${hint}</p>` : ''}</div>`, leavingDemo ? () => {
             showDemo = false;
             update();
         } : undefined);
@@ -802,7 +845,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         if (!ready() || !finding || !deliveredAll() || busy || waiting) return;
         const light = comparisonRun(1)!;
         const heavy = comparisonRun(5)!;
-        const delivered = cargoOrders.map((order, i) => `${order.parts}개는 ${forceName(orders()[i] as ForceLevel)}`).join(', ');
+        const delivered = cargoOrders.map(order => `${order.parts}개는 ${forceName(orderSolution(order)!)}`).join(', ');
         context.finish('cargo', `저장된 ${state.runs.length}번의 실험에서 같은 바닥·힘·시간으로 1개 상자는 ${light.distance}칸, 5개 상자는 ${heavy.distance}칸 움직였어요. 밀기·당기기 비교: ${directionText()} 빵집 오븐 수리 부품 배달에서는 ${delivered}으로 같은 노란 칸에 멈춰, 무거운 상자일수록 같은 곳까지 보내려면 더 큰 힘이 필요했어요.`);
     }, { signal: events.signal });
     if (finding) findingNote = findingMessage(true);
