@@ -21,6 +21,15 @@ export function scaleExplorationReady(state: {zeroed: boolean; runs: ScaleRun[]}
 export function canCompleteScale(state: { zeroed: boolean; runs: ScaleRun[] }): boolean {
   return state.zeroed && scaleComparison(state.runs).length === 2;
 }
+/** The student's conclusion from two record cards: right only when the picked card has the larger number.
+ * The sentence is built from the two numbers, so any pair of cards works. */
+export type ScaleCard = { name: string; reading: number };
+const subject = (name: string) => name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '이' : '가');
+export function scaleConclusion(a: ScaleCard, b: ScaleCard, heavier: 0 | 1): { correct: boolean; text: string } {
+  const [heavy, light] = a.reading >= b.reading ? [a, b] : [b, a];
+  const correct = a.reading !== b.reading && (heavier === 0 ? a : b) === heavy;
+  return { correct, text: correct ? `${subject(heavy.name)} ${light.name}보다 ${heavy.reading - light.reading} g 더 무거워요.` : '' };
+}
 export function recordScaleRun(runs: ScaleRun[], run: ScaleRun): ScaleRun[] {
   const key = (r: ScaleRun) => `${r.zeroed}:${[...r.parts].sort().join(',')}`;
   const next = [...runs.filter(r => key(r) !== key(run)), run];

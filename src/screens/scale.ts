@@ -5,7 +5,7 @@ import { scaleParts, targetWeight } from '../data';
 import { mountCompanion } from '../sprites';
 import { mountCorgiHint } from '../corgiHint';
 import { missionProgressMarkup, setMissionProgress } from '../missionProgress';
-import { scaleActivityMeasurements, scaleExplorationReady, comparisonParts, emptyScaleReading, fakeDiscoveryText, fakeHint, fakeLabels, fakeLayout, fakeRequestComplete, fakeRounds, fakeSummary, judgeFakePick, nextFakeRound, recordFakePick, recordScaleRun, scaleComparison, recordSpringRead, springDone, springEyeLabels, springHint, springObjects, springParallax, springReading, springStartOffset, springSummary, turnSpringScrew, type EyeLevel, type FakeMeasurement } from '../scaleModel';
+import { scaleActivityMeasurements, scaleExplorationReady, comparisonParts, emptyScaleReading, fakeDiscoveryText, fakeHint, fakeLabels, fakeLayout, fakeRequestComplete, fakeRounds, fakeSummary, judgeFakePick, nextFakeRound, recordFakePick, recordScaleRun, scaleComparison, scaleConclusion, recordSpringRead, springDone, springEyeLabels, springHint, springObjects, springParallax, springReading, springStartOffset, springSummary, turnSpringScrew, type EyeLevel, type FakeMeasurement } from '../scaleModel';
 import { requestOpenLabel, showRequestLetter } from '../requestLetter';
 import { predictionRecap } from '../inquiryPlan';
 import { autoDemoSettingChange, autoPause, autoWait, syncAutoButton } from '../autoPlay';
@@ -22,7 +22,7 @@ const partArt = (id:string) => fakeIndex(id)>=0 ? `<img src="/assets/game/nut.we
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Result popup: what one finished try showed, the records to compare, and one question to answer. Questions are not saved.
 type PopQuestion = { prompt:string; choices:[string,string][]; correct:string; right:string; hint:string };
-type PopResult = { title:string; text:string; records?:string; question?:PopQuestion; answer?:string };
+type PopResult = { title:string; text:string; records?:string; question?:PopQuestion; answer?:string; conclude?:boolean };
 const shortName = (id:string) => props[id].name.replace(' 모형','');
 
 export function mountScale(root: HTMLElement, context: AppContext): () => void {
@@ -64,6 +64,12 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   let autoPlaying = false;
   let autoRunId = 0;
   let autoResult: PopResult | null = null;
+  // After both models are weighed the student picks two record cards and says which is heavier; the app only checks
+  // it against the two numbers. Session only (no save field): a revisit before the request asks once more.
+  let cards: string[] = [];
+  let conclusion: string | null = null;
+  let conclusionMiss = false;
+  let autoConcluded = false;
   if(level===2) { feedback='겉모습이 똑같은 부품 중 하나가 가짜예요. 저울로 하나씩 재 봐요.'; state.parts=[]; reading=null; }
 
   root.innerHTML = `<section class="experiment-screen instrument-screen scale-screen">
@@ -117,6 +123,18 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     if(level===2) return (fakeOn===null ? 0 : fakeLayout(round(),fakeSeed)[fakeOn])+(fakeZeroed?0:emptyScaleReading);
     return state.parts.reduce((sum,id)=>sum+scaleParts.find(p=>p.id===id)!.weight,0)+(state.zeroed?0:15);
   }
+  const conclusionNeeded = () => level===1 && !autoPlaying && !autoConcluded && !conclusion && scaleExplorationReady(state) && !savedRecord() && !context.save.completed.includes('scale');
+  const cardRuns = () => scaleActivityMeasurements(state.runs);
+  const conclusionResult = ():PopResult => ({ title:'두 모형을 모두 재었어요!', text:'기록 카드 두 장을 골라 어느 모형이 더 무거운지 말해 봐요.', conclude:true });
+  function conclusionMarkup() {
+    const runs=cardRuns(), byId=(id:string)=>runs.find(run=>run.parts[0]===id)!;
+    const heavy=conclusion&&cards.length===2 ? (byId(cards[0]).reading>byId(cards[1]).reading ? cards[0] : cards[1]) : '';
+    const card=(id:string,slot=false)=>`<button type="button" class="scale-card${slot&&conclusionMiss?' is-recheck':''}${slot&&id===heavy?' is-heavier':''}" data-card="${id}" aria-pressed="${cards.includes(id)}"${conclusion?' disabled':''}>${partArt(id)}<strong>${props[id].name}</strong><b>${byId(id).reading} g</b></button>`;
+    const slot=(i:number)=>cards[i] ? card(cards[i],true) : `<span class="scale-card-slot">카드 ${i+1}</span>`;
+    const recap=predictionRecap(context.save,'scale');
+    const ask=cards.length===2 ? `<section class="scale-pop-question question-zone"><p class="scale-pop-prompt question-prompt">어느 모형이 더 무거운가요?</p><div class="scale-pop-choices question-choices">${cards.map((id,i)=>`<button type="button" data-heavier="${i}" class="${conclusion&&id===heavy?'is-right':''}"${conclusion?' disabled':''}>${props[id].name}</button>`).join('')}</div><p class="scale-pop-answer${conclusion?' is-right':''}" role="status">${conclusion ? `내 결론: ${conclusion}${recap.predicted ? ` 처음 내 예상: ‘${recap.predicted}’` : ''}` : conclusionMiss ? '두 카드의 숫자를 다시 견줘 봐요.' : ''}</p></section>` : '';
+    return `<section class="scale-conclude" aria-label="기록 카드로 비교하기"><div class="scale-conclude-pair">${slot(0)}<b class="scale-pop-vs" aria-hidden="true">vs</b>${slot(1)}</div><div class="scale-conclude-cards">${runs.filter(run=>!cards.includes(run.parts[0])).map(run=>card(run.parts[0])).join('')}</div>${runs.length<scaleParts.length&&!conclusion ? '<p class="scale-pop-note">다른 모형도 재면 카드가 늘어나요.</p>' : ''}${ask}</section>`;
+  }
   function canFinish() { return scaleExplorationReady(state) && fakeRequestComplete(savedRecord()); }
   function renderFakeDock() {
     if(dockRound===round()) return;
@@ -130,6 +148,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     const springButton=`<button class="scale-heft" id="scale-spring-open">${springDone(state.springReads) ? '용수철저울 다시 보기' : '용수철저울도 읽어 볼까?'}</button>`;
     const challengeButton=`<button class="scale-heft${challengeOn?' is-on':''}" id="scale-challenge" aria-pressed="${challengeOn}">150 g 도전 (선택) · ${Math.min(2,comboCount())}/2</button>`;
     if(level===1&&scaleExplorationReady(state)&&fakeRequestComplete(savedRecord())) return `<div class="scale-request is-done"><span class="scale-request-from">의뢰 완료 ✓</span><button class="scale-heft" id="scale-replay">완료한 의뢰 다시 하기</button>${challengeButton}${springButton}</div>`;
+    if(level===1&&conclusionNeeded()) return `<div class="scale-request"><span class="scale-request-from">내 결론 만들기</span><button class="button button-primary" id="scale-conclude-open">기록 카드로 비교하기 →</button>${springButton}</div>`;
     if(level===1) return scaleExplorationReady(state) ? `<div class="scale-request"><span class="scale-request-from">보급소 직원의 의뢰</span><button class="button button-primary" id="scale-request-open">${requestOpenLabel} →</button>${springButton}</div>` : '';
     if(requestDone()&&!waiting) return `<div class="scale-request is-done"><span class="scale-request-from">${replay ? '다시 하기 완료 ✓' : '의뢰 완료 ✓'}</span><p>가짜 ${fakeRounds.length}개를 저울 숫자로 찾았어요</p><button class="scale-heft" id="scale-basic">기본 물체 실험으로</button>${springButton}</div>`;
     if(waiting) return '<div class="scale-request"><span>이번 의뢰 완료 ✓</span><button class="button button-primary" id="scale-next">다음 의뢰 →</button></div>';
@@ -139,7 +158,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   function phaseText() {
     if(busy) return '숫자가 멈출 때까지 살펴봐요';
     if(level===1&&challengeOn) return !state.zeroed ? '150 g 도전: 먼저 빈 저울을 0으로 맞춰요' : `150 g 도전 · 모형 여러 개로 150 g 만들기 · 서로 다른 조합 ${Math.min(2,comboCount())}/2`;
-    if(level===1) return !state.zeroed ? state.parts.length ? '모두 내리고 빈 저울을 0으로 맞춰요' : '빈 저울을 0으로 맞춰요' : basicReady() ? fakeRequestComplete(savedRecord()) ? '의뢰 완료! 더 탐구하거나 비교 기록을 저장해요' : '보급소 직원의 의뢰를 받아요' : autoPlaying ? state.parts.length ? '모두 내린 뒤 다른 모형을 하나만 올려요' : '다섯 모형을 하나씩 모두 재 봐요' : '사과와 책을 하나씩 재요. 다른 모형을 누르면 바꿔 올려요';
+    if(level===1) return !state.zeroed ? state.parts.length ? '모두 내리고 빈 저울을 0으로 맞춰요' : '빈 저울을 0으로 맞춰요' : basicReady() ? fakeRequestComplete(savedRecord()) ? '의뢰 완료! 더 탐구하거나 비교 기록을 저장해요' : conclusionNeeded() ? '기록 카드 두 장으로 어느 쪽이 무거운지 말해요' : '보급소 직원의 의뢰를 받아요' : autoPlaying ? state.parts.length ? '모두 내린 뒤 다른 모형을 하나만 올려요' : '다섯 모형을 하나씩 모두 재 봐요' : '사과와 책을 하나씩 재요. 다른 모형을 누르면 바꿔 올려요';
     if(waiting) return '가짜를 찾았어요! 다음 의뢰를 준비해요';
     if(requestDone()) return '의뢰 완료! 비교 기록을 저장해요';
     if(autoPlaying) return !fakeZeroed&&fakeOn===null&&!measured.size ? '빈 저울의 숫자부터 확인해요' : `부품 ${fakeRounds[round()].count}개를 하나씩 재고 다른 숫자를 찾아요`;
@@ -149,7 +168,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   function differenceText() {
     if(busy) return '안정되면 자동으로 기록해요';
     if(!zeroedNow()) return `빈 저울의 ${emptyScaleReading} g이 더해져 있어요`;
-    if(level===1) return basicReady() ? '사과 80 g > 책 70 g · 사과가 10 g 더 무거워요' : '겉모습만으로 정확한 무게는 알기 어려워요';
+    if(level===1) return conclusion ?? (conclusionNeeded() ? '기록 카드 두 장을 골라 비교해요' : basicReady() ? '사과 80 g > 책 70 g · 사과가 10 g 더 무거워요' : '겉모습만으로 정확한 무게는 알기 어려워요');
     if(requestDone()&&!waiting) return '눈과 손으로 모르는 작은 차이도 저울은 숫자로 보여 줘요';
     return '진짜 부품끼리는 숫자가 같아요';
   }
@@ -175,7 +194,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     dialog.className='stage-popup scale-popup';
     dialog.setAttribute('aria-labelledby','scale-popup-title');
     const render=()=>{
-      dialog.innerHTML=`<div class="stage-popup-card"><button class="stage-popup-close" type="button" aria-label="닫기">×</button><p class="stage-popup-label">${label}</p><h2 id="scale-popup-title">${result ? result.title : '나의 측정 기록'}</h2><div class="stage-popup-body">${result ? `<p class="scale-pop-text">${result.text}</p>` : ''}${result?.records ?? recordsMarkup()}${result?.question&&(level===2||scaleExplorationReady(state)) ? questionMarkup(result.question,result.answer) : ''}</div><div class="stage-popup-actions">${waiting ? '<button class="button button-primary" data-scale-next>다음 의뢰 →</button>' : level===1&&scaleExplorationReady(state)&&!fakeRequestComplete(savedRecord()) ? `<button class="button button-primary" data-scale-request>${requestOpenLabel} →</button>` : canFinish() ? '<button class="button button-primary stage-result-finish" type="button">비교 기록 저장 →</button>' : '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>'}</div></div>`;
+      dialog.innerHTML=`<div class="stage-popup-card"><button class="stage-popup-close" type="button" aria-label="닫기">×</button><p class="stage-popup-label">${label}</p><h2 id="scale-popup-title">${result ? result.title : '나의 측정 기록'}</h2><div class="stage-popup-body">${result ? `<p class="scale-pop-text">${result.text}</p>` : ''}${result?.conclude ? conclusionMarkup() : result?.records ?? recordsMarkup()}${result?.question&&(level===2||scaleExplorationReady(state)) ? questionMarkup(result.question,result.answer) : ''}</div><div class="stage-popup-actions">${waiting ? '<button class="button button-primary" data-scale-next>다음 의뢰 →</button>' : conclusionNeeded() ? '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>' : level===1&&scaleExplorationReady(state)&&!fakeRequestComplete(savedRecord()) ? `<button class="button button-primary" data-scale-request>${requestOpenLabel} →</button>` : canFinish() ? '<button class="button button-primary stage-result-finish" type="button">비교 기록 저장 →</button>' : '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>'}</div></div>`;
     };
     render();
     dialog.addEventListener('click',event=>{
@@ -186,6 +205,20 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
       if(button.hasAttribute('data-scale-request')) { dialog.close(); reviewRequest(); return; }
       if(button.hasAttribute('data-scale-next')) { dialog.close(); advanceFakeRound(); return; }
       if(button.matches('.stage-result-finish')) { if(canFinish()) { dialog.close(); finish.click(); } return; }
+      if(button.dataset.card&&!conclusion) {
+        const id=button.dataset.card;
+        cards=cards.includes(id) ? cards.filter(card=>card!==id) : [...cards,id].slice(-2);
+        conclusionMiss=false; context.sound(470); render(); return;
+      }
+      if(button.dataset.heavier&&cards.length===2&&!conclusion) {
+        const [a,b]=cards.map(id=>({name:props[id].name,reading:cardRuns().find(run=>run.parts[0]===id)!.reading}));
+        const judged=scaleConclusion(a,b,button.dataset.heavier==='0' ? 0 : 1);
+        conclusion=judged.correct ? judged.text : null; conclusionMiss=!judged.correct;
+        if(judged.correct) companion.setMood('success');
+        context.sound(judged.correct ? 730 : 340); render(); update();
+        dialog.querySelector<HTMLElement>(judged.correct ? '.stage-popup-actions .button-primary' : '.scale-conclude-pair .scale-card')?.focus();
+        return;
+      }
       if(button.dataset.answer&&result?.question) {
         result.answer=button.dataset.answer;
         const right=result.answer===result.question.correct;
@@ -213,6 +246,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
       const recap=predictionRecap(context.save,'scale');
       return { title:'모형 5개를 모두 재었어요!', text:`${name}은 ${value} g이에요. 다섯 모형의 기록을 비교해요. 사과는 80 g, 책은 70 g이에요.${recap.predicted ? ` 처음 내 예상은 ‘${recap.predicted}’였어요. ${recap.matched ? '예상과 같아요!' : '예상과 달랐어요. 그래서 직접 재 보는 게 중요해요.'}` : ''}`, question:{ prompt:'어느 모형이 더 무거운가요?', choices:[['book','책 모형'],['apple','사과 모형'],['same','무게가 같아요']], correct:'apple', right:'맞아요! 80 g이 70 g보다 커요. 사과 모형이 10 g 더 무거워요. 겉모습이 아니라 숫자로 비교했어요.', hint:'기록한 두 숫자를 다시 봐요. 숫자가 더 큰 쪽이 더 무거워요.' } };
     }
+    if(scaleExplorationReady(state)&&conclusionNeeded()) return conclusionResult();
     if(scaleExplorationReady(state)) {
       const recap=predictionRecap(context.save,'scale');
       return { title:'사과와 책의 무게를 비교했어요!', text:`사과 모형은 80 g, 책 모형은 70 g이에요. 사과 모형이 10 g 더 무거워요.${recap.predicted ? ` 처음 내 예상은 ‘${recap.predicted}’였어요. ${recap.matched ? '예상과 같아요!' : '예상과 달랐어요. 그래서 직접 재 보는 게 중요해요.'}` : ''}` };
@@ -334,11 +368,11 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
         companion.setMood('observe'); context.sound(520); update();
       } else {
         state.runs=recordScaleRun(state.runs,{parts,reading:measuredValue,zeroed});
-        feedback=!zeroed ? '빈 저울을 0으로 맞춰야 정확히 잴 수 있어요. 이것을 영점 맞추기라고 해요.' : basicReady() ? '저울로 어느 쪽이 얼마나 무거운지 알아냈어요! 보급소 직원의 의뢰가 도착했어요.' : parts.length>1 ? '비교할 때는 사과와 책 모형을 하나씩 올려요.' : `${props[parts[0]].name}은 ${measuredValue} g이에요. 다른 모형과 비교해요.`;
+        feedback=!zeroed ? '빈 저울을 0으로 맞춰야 정확히 잴 수 있어요. 이것을 영점 맞추기라고 해요.' : basicReady() ? conclusionNeeded() ? '두 모형을 모두 재었어요! 기록 카드로 어느 쪽이 무거운지 말해 봐요.' : '저울로 어느 쪽이 얼마나 무거운지 알아냈어요! 보급소 직원의 의뢰가 도착했어요.' : parts.length>1 ? '비교할 때는 사과와 책 모형을 하나씩 올려요.' : `${props[parts[0]].name}은 ${measuredValue} g이에요. 다른 모형과 비교해요.`;
         companion.setMood(zeroed&&measuredValue===targetWeight?'success':'observe'); context.commit(); context.sound(zeroed&&measuredValue===targetWeight?730:520);
         lastResult=measureResult(parts,measuredValue,zeroed);
         if(!wasComplete&&basicReady()) {
-          if(autoPlaying) autoResult=lastResult;
+          if(autoPlaying) { autoResult=lastResult; autoConcluded=true; }
           else showResult(lastResult);
         }
         update();
@@ -348,7 +382,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     frame=requestAnimationFrame(tick);
   }
   function reviewRequest() {
-    if(busy||waiting||drag||level!==1||!scaleExplorationReady(state)||!spring.hidden) return;
+    if(busy||waiting||drag||level!==1||!scaleExplorationReady(state)||!spring.hidden||conclusionNeeded()) return;
     popup?.close(); showRequestLetter(root,'scale',openRequest, () => context.save);
   }
   function advanceFakeRound() {
@@ -490,6 +524,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     if(button.dataset.remove) removePart(button.dataset.remove);
     if(button.dataset.pick) pick(Number(button.dataset.pick));
     if(button.id==='scale-request-open') reviewRequest();
+    if(button.id==='scale-conclude-open') { lastResult=conclusionResult(); openPopup('실험 결과'); }
     if(button.id==='scale-next') advanceFakeRound();
     if(button.id==='scale-heft') heft();
     if(button.id==='scale-replay') startReplay();
@@ -504,7 +539,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     }
     if(button.id==='scale-measure') { if(level===2) fakeOn=null; else state.parts=[]; reading=null; feedback=level===2 ? '빈 저울이에요. 다른 부품 하나를 올려요. 잰 기록은 그대로예요.' : '빈 저울이에요. 잰 기록은 그대로예요. 다른 모형 하나를 올려요.'; context.commit(); update(); }
     if(button.id==='scale-finish'&&canFinish()) {
-      context.finish('scale',`빈 저울을 0으로 맞추고 사과 모형 80 g과 책 모형 70 g을 하나씩 재었어요. 사과 모형이 10 g 더 무거웠어요. 겉모습으로 헷갈리던 무게를 저울의 숫자로 정확히 비교했어요. ${fakeSummary(record()!)}${springDone(state.springReads) ? ' '+springSummary(state.springReads) : ''}`);
+      context.finish('scale',`빈 저울을 0으로 맞추고 사과 모형 80 g과 책 모형 70 g을 하나씩 재었어요. ${conclusion ?? '사과 모형이 10 g 더 무거웠어요.'} 겉모습으로 헷갈리던 무게를 저울의 숫자로 정확히 비교했어요. ${fakeSummary(record()!)}${springDone(state.springReads) ? ' '+springSummary(state.springReads) : ''}`);
     }
   },{signal:events.signal});
   /** Parts still to weigh on a zeroed scale: the five models (level 1) or this request's parts (level 2). */

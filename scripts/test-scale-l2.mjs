@@ -176,3 +176,13 @@ test('unzeroed discovery explains displayed readings instead of presenting true 
   assert.doesNotMatch(after, /65 g|62 g/);
   assert.match(scale.fakeDiscoveryText(1, 0, false), /55 g.*57 g/);
 });
+
+test('the student conclusion: any two record cards, only the larger number wins, the sentence comes from the numbers', () => {
+  const apple = { name: '사과 모형', reading: 80 }, book = { name: '책 모형', reading: 70 }, eraser = { name: '지우개 모형', reading: 25 };
+  assert.deepEqual(scale.scaleConclusion(apple, book, 0), { correct: true, text: '사과 모형이 책 모형보다 10 g 더 무거워요.' });
+  assert.deepEqual(scale.scaleConclusion(apple, book, 1), { correct: false, text: '' });
+  assert.deepEqual(scale.scaleConclusion(eraser, book, 1), { correct: true, text: '책 모형이 지우개 모형보다 45 g 더 무거워요.' });
+  assert.equal(scale.scaleConclusion({ name: '돌', reading: 55 }, { name: '너트', reading: 45 }, 0).text, '돌이 너트보다 10 g 더 무거워요.');
+  assert.equal(scale.scaleConclusion({ name: '너트', reading: 45 }, { name: '돌', reading: 55 }, 1).text, '돌이 너트보다 10 g 더 무거워요.');
+  assert.equal(scale.scaleConclusion({ name: '사과', reading: 80 }, { name: '나무', reading: 70 }, 1).correct, false);
+});
