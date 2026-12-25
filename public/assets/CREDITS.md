@@ -66,3 +66,7 @@
 ## 빵집 배달 길 배경 · 2026-12-25
 
 `backgrounds/cargo-bakery-road.webp`(1600×900)는 Codex CLI 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 1회 생성했다. 배송실 배경 `backgrounds/cargo.webp`를 화풍 참고로 넣었고, 왼쪽 공방 문(출발)·가운데 오른쪽 빵집 문·아래쪽 빈 돌길을 그렸다. 글자 없음. 원본 PNG는 외장 SSD `references/upgrade-20261225/cargo-bakery-road.png`(git 제외)에 있고, PIL로 1600px WebP(품질 82)로 줄였다.
+
+## 용수철저울 몸통·눈 그림 · 2026-12-25
+
+`game/spring-scale.webp`(298×900)와 `game/spring-eye.webp`(200×134)는 Codex CLI 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 한 장씩 생성했다. 몸통은 전자저울 그림 `game/scale.webp`, 눈은 학생 그림 `game/student-observe.webp`를 화풍 참고로 넣었다. 글자·눈금·바늘 없음(눈금·숫자·바늘은 코드로 그림). 몸통은 눈금판 칸을 넓히려고 몸통 가운데만 가로로 늘린 뒤(고리·갈고리 비율 유지) 줄였다. 원본 PNG는 외장 SSD `references/upgrade-20261225/spring-scale-body.png`, `spring-scale-body-wide.png`, `spring-eye.png`(git 제외).
