@@ -197,3 +197,10 @@
 .scale-popup .scale-card.is-heavier::after { content:'더 무거워요'; position:absolute; top:-12px; right:10px; padding:2px 10px; border-radius:999px; background:#287953; color:#fff; font-size:18px; font-weight:900; }
 @keyframes scale-card-recheck { 50% { background:#ffe3a6; box-shadow:0 0 0 4px #ffc247; } }
 @media (prefers-reduced-motion: reduce) { .scale-popup .scale-card.is-recheck b { animation:none; background:#ffe3a6; } }
+
+/* 용수철저울 본 단계(2026-12-25): 영점·물체는 미리 맞춰 두고, 눈높이 예상 → 세 눈높이 읽기 → 내 예상 옆에 결과만 남긴다. */
+.scale-screen .spring-lab[data-step] .spring-controls > .spring-group:nth-child(-n+3) { display:none; }
+.scale-screen .spring-lab[data-step] .spring-feedback { font-size:max(18px, 1em); }
+.scale-screen .spring-verdict { margin:6px 0 0; padding:8px 12px; border-radius:12px; background:#eaf8e6; color:#145a37; font-size:19px; font-weight:800; line-height:1.4; word-break:keep-all; }
+.scale-screen .spring-verdict[hidden], .scale-screen #spring-guess[hidden], .scale-screen #spring-finish[hidden] { display:none; }
+.scale-screen #spring-guess, .scale-screen #spring-finish { min-height:48px; }
