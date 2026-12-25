@@ -169,7 +169,8 @@ function playStep() {
   audio.currentTime = 0;
   void audio.play().catch(() => { /* Silent mode or browser audio policy must not block play. */ });
 }
-export function playSound(name: SoundName) {
+/** rate raises the pitch with it (a semitone is 2 ** (1/12)); callers that leave it out play at normal speed. */
+export function playSound(name: SoundName, rate = 1) {
   if (volume === 0 || effectLevel === 0 || document.hidden) return;
   if (name === 'step') { playStep(); return; }
   if (uiSounds.has(name)) uiSounds.forEach(other => halt(players.get(other)));
@@ -184,6 +185,8 @@ export function playSound(name: SoundName) {
   let audio = players.get(name);
   if (!audio) { audio = new Audio(`${import.meta.env.BASE_URL}assets/audio/${files[name]}`); players.set(name, audio); }
   setMediaLevel(audio, level(name));
+  audio.preservesPitch = false;
+  audio.playbackRate = rate;
   audio.currentTime = 0;
   startedAt.set(name, performance.now());
   void audio.play().catch(() => { /* Silent mode or browser audio policy must not block play. */ });

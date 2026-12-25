@@ -62,3 +62,7 @@
 ## 인증서 테두리 · 2026-11-22
 
 `ui/certificate-frame-20261122.webp`(1800×1273, 163444바이트)는 Codex 기본 이미지 도구(GPT 이미지)로 1회 생성했다. 수평저울·용수철저울·지레·빗면·공구를 모서리에 두고 글자가 없는 중앙 종이를 비웠다. 이 프로젝트 실험실·안내 캐릭터와 05 인증서 테두리를 참고했다. 원본 `assets/source/certificate/certificate-frame-20261122.png`, 프롬프트 `assets/source/certificate/PROMPT-01.txt`. 제목·빈칸·본문·날짜·도장은 코드로 올린다. 요금제·약관 증빙 보관은 기존 권리 장부의 사용자 자료 대기를 유지한다.
+
+## 빵집 배달 길 배경 · 2026-12-25
+
+`backgrounds/cargo-bakery-road.webp`(1600×900)는 Codex CLI 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 1회 생성했다. 배송실 배경 `backgrounds/cargo.webp`를 화풍 참고로 넣었고, 왼쪽 공방 문(출발)·가운데 오른쪽 빵집 문·아래쪽 빈 돌길을 그렸다. 글자 없음. 원본 PNG는 외장 SSD `references/upgrade-20261225/cargo-bakery-road.png`(git 제외)에 있고, PIL로 1600px WebP(품질 82)로 줄였다.

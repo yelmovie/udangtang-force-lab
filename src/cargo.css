@@ -456,3 +456,33 @@
   }
   #app .cargo-expedition:has(.cargo-scene:is([data-compare], [data-delivery])) .cargo-record-open { padding-inline:9px; gap:5px; font-size:15px; }
 }
+
+/* 빵집 배달(2026-12-25): 마을 길·빵집 그림 위에 레일을 바로 올리고, 크림 패널은 위쪽 작은 카드 두 장으로 줄였다.
+   빵집 문이 노란 칸 아래 오도록 cargo.ts alignBakery()가 배경을 가로로 민다. */
+.cargo-scene[data-delivery] { background:url('/assets/backgrounds/cargo-bakery-road.webp') 50% 100% / cover #e7c68c; }
+.cargo-delivery {
+  inset:clamp(8px, 2vh, 18px) auto auto 50%;
+  translate:-50% 0;
+  width:min(64%, 660px);
+  padding:0;
+  gap:6px;
+  justify-content:flex-start;
+  border:0;
+  background:none;
+  box-shadow:none;
+  pointer-events:none;
+}
+.cargo-delivery > header, .cargo-delivery-report {
+  width:100%;
+  box-sizing:border-box;
+  padding:clamp(4px, 1vh, 10px) 16px;
+  border:2px solid #dec293;
+  border-radius:16px;
+  background:#fff9ebf0;
+  box-shadow:0 4px 12px #472e1d38;
+}
+.cargo-delivery h2 { font-size:clamp(22px, 2.3vw, 36px); }
+.cargo-scene[data-delivery] .cargo-rail { inset:46% 8% 12%; }
+.cargo-scene[data-delivery] .rail-ticks { background-color:#fff6e3b8; }
+.cargo-delivery-meta, .cargo-delivery-count { font-size:clamp(18px, 1.5vw, 22px); }
+.cargo-delivery-note, .cargo-delivery-summary { font-size:clamp(18px, 1.65vw, 25px); }

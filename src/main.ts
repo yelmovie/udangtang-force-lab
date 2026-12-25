@@ -64,11 +64,11 @@ setHeight();
 window.visualViewport?.addEventListener('resize', setHeight);
 window.addEventListener('resize', setHeight);
 
-function tone(frequency = 520) {
+function tone(frequency = 520, rate = 1) {
   if (!save.soundOn) return;
   setVolume(save.soundVolume ?? 0.3);
   setEffectVolume(save.effectVolume ?? 1);
-  playSound(frequency >= 680 ? 'success' : frequency < 400 ? 'bump' : 'click');
+  playSound(frequency >= 680 ? 'success' : frequency < 400 ? 'bump' : 'click', rate);
 }
 function cue(name: MapSound) {
   if (!save.soundOn) return;

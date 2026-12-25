@@ -9,7 +9,7 @@ export interface AppContext {
   navigate: (page: PageId) => void;
   finish: (stage: StageId, summary: string) => void;
   toast: (message: string) => void;
-  sound: (frequency?: number) => void;
+  sound: (frequency?: number, rate?: number) => void;
   /** Named map-fight effect; follows the same sound switch and volume as `sound`. */
   cue: (name: MapSound) => void;
 }

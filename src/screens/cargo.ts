@@ -322,6 +322,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         zone.hidden = level !== 2;
         zone.style.left = endPosition(lo);
         zone.style.setProperty('--zone-span', trailSpan(hi - lo));
+        requestAnimationFrame(alignBakery);
         handle.disabled = comparing || delivering || (!canPush() && !canRearm());
         if (delivering) handle.setAttribute('aria-hidden', 'true');
         else handle.removeAttribute('aria-hidden');
@@ -413,13 +414,32 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         // Let the stop spot (and the prediction chip) be seen before the result card covers the stage.
         if (ready() && !finding) schedulePopup(() => recordPopup(run), chip ? 2200 : 700);
     }
+    // The bakery picture's door (57.7% across) is slid under the yellow zone, so "빵집 문 앞" is the real door.
+    function alignBakery() {
+        if (!field.hasAttribute('data-delivery')) { field.style.backgroundSize = field.style.backgroundPositionX = ''; return; }
+        const s = field.getBoundingClientRect(), z = root.querySelector('.cargo-target-zone')!.getBoundingClientRect();
+        if (!s.width || !z.width) return;
+        const w = Math.round(Math.max(s.width * 1.3, s.height * 16 / 9)); // 30% wider than the scene leaves room to slide
+        field.style.backgroundSize = `${w}px auto`;
+        field.style.backgroundPositionX = `${Math.round(Math.min(0, Math.max(s.width - w, z.left + z.width / 2 - s.left - 0.577 * w)))}px`;
+    }
+    window.addEventListener('resize', () => requestAnimationFrame(alignBakery), { signal: events.signal });
+    // Hands-on deliveries hit in a row raise the success tone a semitone each; a miss or 3 s rest resets it
+    // (from 7 earthchange src/sound.js streakRate). The auto demo keeps its fixed tone.
+    let streak = 0, streakAt = -Infinity;
+    const streakTone = (hit: boolean) => {
+        const now = performance.now();
+        streak = hit && now - streakAt < 3000 ? Math.min(streak + 1, 7) : 0;
+        streakAt = hit ? now : -Infinity;
+        return 2 ** (streak / 12);
+    };
     function deliver(distance: number, push: ForceLevel, auto: boolean) {
         const order = currentOrder(), result = orderResult(order, distance);
         if (!auto) deliveryResult = { distance, outcome: result };
         if (result === 'hit') {
             state.orders = [...orders(), push];
             context.commit();
-            context.sound(780);
+            context.sound(780, auto ? 1 : streakTone(true));
             setActorMood('success');
             feedback = `배달 성공! 부품 ${order.parts}개는 ${forceName(push)}으로 딱 멈췄어요.`;
             if (deliveredAll()) {
@@ -442,6 +462,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
             nextOrder.focus({ preventScroll: true });
             return;
         }
+        if (!auto) streakTone(false);
         context.sound(600);
         setActorMood('observe');
         feedback = deliveryHint();
