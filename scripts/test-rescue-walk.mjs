@@ -45,7 +45,7 @@ test('the crate cannot be handled before the weight is recorded, and disappears 
   assert.deepEqual(walk.walkActions(fresh(), 'gate'), []);
   assert.match(walk.walkWaiting(fresh(), 'gate'), /먼저 저울/);
   const measured = fresh({ zeroed: true, measured: true });
-  assert.deepEqual(walk.walkActions(measured, 'gate'), ['pull-crate', 'push-crate']);
+  assert.deepEqual(walk.walkActions(measured, 'gate'), ['push-crate', 'pull-crate'], 'push first, like the bench: the explorer tries before any hint');
   assert.equal(walk.walkZone(atGate, fresh({ zeroed: true, measured: true, gate: true })), null);
 });
 
@@ -107,7 +107,7 @@ test('the core is shown where the saved state says it is', () => {
   const done = place({ ...open, delivered: true }, 1);
   assert.equal(done.at, 'deck');
   assert.equal(done.point.y, routes.long.end.y, 'both ramps end at the same height');
-  assert.deepEqual(walk.walkView(open, .5), { phase: 2, loaded: false, route: 'long', progress: .5, delivered: false });
+  assert.deepEqual(walk.walkView(open, .5), { phase: 2, loaded: false, route: 'long', progress: .5, delivered: false, hall: { back: 0, front: 0, cleared: null } });
 });
 
 test('putting the core back is offered only when the bench says the mission is ready', () => {
@@ -129,10 +129,12 @@ test('checkpoints follow the course and never jump past a closed gate', () => {
   assert.ok(walk.walkCheckpoint(course.gateX - 1, false).x < course.gateX);
   assert.ok(walk.walkCheckpoint(-2, false).x < course.gateX, 'closed gate: back on the near side');
   assert.ok(walk.walkCheckpoint(course.gateX + 1, true).x > course.gateX);
-  assert.ok(walk.walkCheckpoint(-2, true).x > course.pileX);
+  assert.ok(walk.walkCheckpoint(-2, true).x > walk.hallBoxX(1), 'past the boxes once there');
+  const between = walk.walkCheckpoint(course.hallX, true);
+  assert.ok(between.x > course.gateX && between.x < walk.hallBoxX(0) - course.boxHalf, 'between the door and the boxes');
 });
 
 test('every action has a label, and only the two efforts are hold buttons', () => {
-  for (const action of ['zero', 'load', 'unload', 'reading', 'push-crate', 'pull-crate', 'push-core', 'retry', 'dock']) assert.ok(walk.walkActionLabels[action]);
-  assert.deepEqual([...walk.walkHoldActions], ['pull-crate', 'push-core']);
+  for (const action of ['zero', 'load', 'unload', 'reading', 'push-crate', 'pull-crate', 'push-box', 'push-core', 'retry', 'dock']) assert.ok(walk.walkActionLabels[action]);
+  assert.deepEqual([...walk.walkHoldActions], ['pull-crate', 'push-box', 'push-core']);
 });

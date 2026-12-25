@@ -79,3 +79,7 @@
   .walk-conditions { font-size:18px; }
   .rescue-walk-toggle { font-size:20px; min-height:56px; }
 }
+/* 상자를 미는 힘 화살표: 누르고 있을수록 길고 굵어진다(coreObstacleRules.pushForce) */
+.walk-box-force { position:absolute; z-index:3; display:block; height:calc(8px + var(--force, 0) * 10px); width:calc(26px + var(--force, 0) * 96px); margin-top:-6px; border-radius:999px 0 0 999px; background:#e0a33a; box-shadow:0 2px 0 #8c6a2e; pointer-events:none; }
+.walk-box-force::after { content:''; position:absolute; right:calc(-10px - var(--force, 0) * 6px); top:50%; border:calc(9px + var(--force, 0) * 5px) solid transparent; border-left:calc(12px + var(--force, 0) * 6px) solid #e0a33a; border-right:0; transform:translateY(-50%); }
+.walk-box-force[hidden] { display:none; }

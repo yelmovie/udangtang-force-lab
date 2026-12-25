@@ -10,6 +10,7 @@ import { coreDragProgress } from '../coreSceneModel';
 import type { CoreScene, CoreProjection } from '../three/coreScene';
 import type { WalkFrame, WalkStage } from '../three/walkStage';
 import { routeLocked, routeToSelect, walkActionLabels, walkActions, walkCheckpoint, walkCourse, walkHoldActions, walkView, walkWaiting, walkZone, type WalkAction, type WalkZone } from '../rescueWalkModel';
+import { closedHall, doorHintAfter, hallWeight, pushForce, pushHall, type Hall, type HallLane } from '../coreObstacleRules';
 import { MAP_VECTORS, bindDirectionPad, mapKeyDirection, type MapPadDirection } from '../map-controls.js';
 import './rescue.css';
 import './coreStudio.css';
@@ -22,7 +23,13 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   // An arrival before the fair comparison is only a trial; older saves may still hold it as delivered.
   if(!hasFairComparison(state.runs)) state.delivered=false;
   const events = new AbortController();
-  let active = true, busy = false, gateAction: 'push' | 'pull' = 'pull';
+  // The door crate: nothing is chosen until the student tries; the hint comes only after pushes that were blocked.
+  let active = true, busy = false, gateAction: 'push' | 'pull' | null = null, gateBlocks = 0;
+  // The two boxes behind the door are for this visit only: a save made after the door opened starts past them.
+  let hall: Hall = state.gate ? { back: 1, front: 0, cleared: 'back' } : closedHall(), hallLane: HallLane | null = null;
+  let hallPushing = false, hallHeld = 0, hallLast = 0, hallFrame = 0, hallPointer: number | null = null, hallPressed = false;
+  const hallActive = () => phase() === 2 && !hall.cleared;
+  const doorHint = () => say('상자 뒤가 벽으로 막혀 있어요. 반대쪽으로 움직여 볼까?', '상자 뒤 문틀에 멈춤 턱이 있어요. 반대쪽으로 움직여 볼까?');
   let held: number | null = null, keyHeld = false, frame = 0, buttonPointer: number | null = null, buttonFrame = 0;
   let start = new DOMPoint(), current = new DOMPoint(), travel = 0, restProgress = 0;
   let usedClue = '';
@@ -48,7 +55,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     <div class="rescue-stage"><div class="rescue-stage-head"><strong id="rescue-phase"></strong><span id="rescue-readout"></span><button class="button button-secondary rescue-walk-toggle" id="rescue-walk-toggle" hidden>기존 방식으로 하기</button><details class="rescue-notebook"><summary>내 발견 꺼내 쓰기 ▾</summary><div class="rescue-notes-body"><div id="rescue-clues"></div><p id="rescue-used-clue"></p><div id="rescue-checks" class="rescue-checks"></div><div id="rescue-runs" class="result-list"></div><p id="rescue-insight"></p></div></details></div>
       <div class="rescue-playfield">
         <svg class="rescue-world" viewBox="0 90 720 350" aria-label="코어와 장애물을 직접 움직이는 운반 작업대">
-          <defs><linearGradient id="rescue-platform" x2="0" y2="1"><stop stop-color="#cda776"/><stop offset="1" stop-color="#77593e"/></linearGradient></defs>
+          <defs><linearGradient id="rescue-platform" x2="0" y2="1"><stop stop-color="#cda776"/><stop offset="1" stop-color="#77593e"/></linearGradient><marker id="hall-force-head" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#e0a33a"/></marker></defs>
           <path id="rescue-ground" d="M225 406H686" stroke="#d2b47e" stroke-width="24" stroke-linecap="round"/>
           <g id="route-art"><path d="M588 218H686V410H588Z" fill="url(#rescue-platform)"/>
             <path id="long-path" data-route="long" d="M100 390L608 220" fill="none" stroke="#4a9d8e" stroke-width="22" stroke-linecap="round"/>
@@ -63,7 +70,8 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
             <g class="receiver"><ellipse cx="628" cy="217" rx="48" ry="17" fill="#205d63"/><path d="M589 213V135Q628 110 667 135V213" fill="#14494bc9" stroke="#cda866" stroke-width="9"/><ellipse cx="628" cy="135" rx="39" ry="12" fill="#d2b577"/><circle cx="628" cy="179" r="23" fill="#16484d" stroke="#76c4bb" stroke-width="4"/><text x="628" y="186" text-anchor="middle" fill="#edce84" font-size="24">✦</text></g>
           </g>
           <g id="scale-art"><g id="rescue-scale-device"><image href="/assets/game/scale.webp" x="235" y="225" width="270" height="200" preserveAspectRatio="none"/><rect x="279" y="337" width="119" height="43" rx="5" fill="#9ecfbc"/><text id="rescue-scale-value" x="339" y="368" text-anchor="middle" fill="#163f48" font-family="NanumSquareNeo,sans-serif" font-size="25" font-weight="800"></text><g id="rescue-scale-zero" tabindex="0" role="button" aria-label="빈 저울을 0으로 맞추기"><circle cx="465.5" cy="351" r="30" fill="transparent"/><circle cx="465.5" cy="351" r="16.5" fill="#1f63b6" stroke="#0f3f7c" stroke-width="1.5"/><ellipse cx="465.5" cy="345" rx="10" ry="5" fill="#ffffff" opacity=".22"/><text x="465.5" y="357.5" text-anchor="middle" fill="white" font-size="18" font-weight="900">0</text><title>빈 저울을 0 g으로 맞춰요</title></g></g><rect id="scale-drop-zone" x="245" y="162" width="240" height="132" rx="22" fill="transparent" stroke="#ffe09a" stroke-width="3" stroke-dasharray="8 8"/><text x="367" y="149" text-anchor="middle" fill="#fff6dd" font-size="22">코어를 저울 위로</text></g>
-          <g id="gate-art"><image href="/assets/props/wood-crate.webp" x="23" y="298" width="83" height="101"/><image href="/assets/props/wood-crate.webp" x="23" y="223" width="83" height="101"/><g class="gate-stop-label"><rect x="13" y="193" width="104" height="29" rx="9" fill="#fff1cb"/><text x="65" y="214" text-anchor="middle" fill="#574022" font-size="17" font-weight="800">이쪽은 막혔어</text></g><path id="gate-rope" d="M216 345L294 345" stroke="#c79a53" stroke-width="7" stroke-linecap="round"/><g id="gate-crate" tabindex="0" role="button" aria-label="장애물 상자. 잡고 오른쪽으로 당기기"><ellipse cx="147" cy="398" rx="62" ry="9" fill="#34261766"/><image href="/assets/props/wood-crate.webp" x="89" y="279" width="135" height="119"/><rect x="82" y="271" width="145" height="134" rx="15" fill="transparent" stroke="#ffd984" stroke-width="2" stroke-dasharray="6 5"/></g><g id="gate-actor"><g id="gate-actor-lean"><image href="/assets/game/student-cargo-pull.webp" x="244" y="237" width="185" height="165"/></g></g><g class="gate-pull-label"><rect x="242" y="199" width="199" height="31" rx="10" fill="#fff1cb"/><text x="341" y="221" text-anchor="middle" fill="#284e48" font-size="18" font-weight="800">상자를 잡고 내 쪽으로 →</text></g></g>
+          <g id="gate-art"><image href="/assets/props/wood-crate.webp" x="23" y="298" width="83" height="101"/><image href="/assets/props/wood-crate.webp" x="23" y="223" width="83" height="101"/><g class="gate-stop-label" id="gate-stop-label"><rect x="13" y="193" width="104" height="29" rx="9" fill="#fff1cb"/><text x="65" y="214" text-anchor="middle" fill="#574022" font-size="17" font-weight="800">이쪽은 막혔어</text></g><path id="gate-rope" d="M216 345L294 345" stroke="#c79a53" stroke-width="7" stroke-linecap="round"/><g id="gate-crate" tabindex="0" role="button" aria-label="문 앞 상자. 끌어서 움직이기"><ellipse cx="147" cy="398" rx="62" ry="9" fill="#34261766"/><image href="/assets/props/wood-crate.webp" x="89" y="279" width="135" height="119"/><rect x="82" y="271" width="145" height="134" rx="15" fill="transparent" stroke="#ffd984" stroke-width="2" stroke-dasharray="6 5"/></g><g id="gate-actor"><g id="gate-actor-lean"><image id="gate-actor-idle" href="/assets/game/student-idle.webp" x="276" y="254" width="100" height="148"/><image id="gate-actor-push" href="/assets/game/student-cargo-push.webp" x="230" y="248" width="185" height="154" transform="translate(645 0) scale(-1 1)"/><image id="gate-actor-pull" href="/assets/game/student-cargo-pull.webp" x="244" y="237" width="185" height="165"/></g></g></g>
+          <g id="hall-art"><image id="hall-idle" href="/assets/game/student-idle.webp" x="112" y="262" width="90" height="133"/>${(['back', 'front'] as const).map(lane => { const g = lane === 'back' ? 262 : 406; return `<clipPath id="hall-clip-${lane}"><rect x="0" y="90" width="720" height="${g - 102}"/><rect x="430" y="${g - 12}" width="112" height="44"/></clipPath><rect x="430" y="${g - 12}" width="112" height="44" rx="4" fill="#2a1d14"/><path d="M35 ${g - 12}h395v26h-395ZM542 ${g - 12}h144v26h-144Z" fill="url(#rescue-platform)"/><path d="M35 ${g - 12}H430M542 ${g - 12}H686" stroke="#e8cf8f" stroke-width="3"/><g clip-path="url(#hall-clip-${lane})"><g class="hall-crate" data-hall-crate="${lane}" tabindex="0" role="button" aria-label="${lane === 'back' ? '위' : '아래'} 상자. 누르고 있으면 밀어요"><image href="/assets/props/wood-crate.webp" x="318" y="${g - 108}" width="110" height="103"/></g></g><image class="hall-student" data-hall-student="${lane}" href="/assets/game/student-cargo-push.webp" x="190" y="${g - 130}" width="150" height="125"/>`; }).join('')}<path id="hall-force" fill="none" stroke="#e0a33a" stroke-linecap="round" marker-end="url(#hall-force-head)"/></g>
           <g id="core-art" tabindex="0" role="button" aria-label="코어. 저울이나 선택한 빗면을 따라 끌기"><ellipse cx="0" cy="17" rx="38" ry="10" fill="#0b373a44"/><image href="/assets/props/core-cargo.webp" x="-46" y="-62" width="92" height="77"/></g>
         </svg><div id="core-scene-host" class="core-scene-host" hidden>
           <div id="core-loading" class="core-loading" role="status">코어 작업대를 준비하고 있어요…</div>
@@ -79,10 +87,11 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
           <output id="walk-scale-value" class="walk-scale-value" aria-label="저울의 숫자"></output>
           <span class="walk-tag short" id="walk-short-tag">A <span>짧고 가파른 빗면</span></span><span class="walk-tag long" id="walk-long-tag">B <span>길고 완만한 빗면</span></span>
           <p id="walk-tip" class="walk-tip" role="status"></p>
+          <i id="walk-box-force" class="walk-box-force" aria-hidden="true" hidden></i>
           <div id="walk-force" class="walk-force" role="group" aria-label="게임 속 미는 힘" hidden><span>미는 힘</span>${forceNames.map((name, index) => `<button type="button" data-walk-force="${index + 1}" aria-pressed="false">${name}</button>`).join('')}</div>
           <button type="button" id="walk-inspect" class="walk-inspect" aria-pressed="false" hidden>코어 확대</button>
           <div class="walk-pad" role="group" aria-label="이동 방향판"><button type="button" data-direction="up" aria-label="위로 걷기">↑</button><button type="button" data-direction="left" aria-label="왼쪽으로 걷기">←</button><button type="button" data-direction="down" aria-label="아래로 걷기">↓</button><button type="button" data-direction="right" aria-label="오른쪽으로 걷기">→</button></div>
-          <div class="walk-actions"><div id="walk-context" class="walk-context"></div><button type="button" id="walk-jump" class="walk-jump" aria-label="점프">점프</button></div>
+          <div class="walk-actions"><div id="walk-context" class="walk-context"></div></div>
         </div>
         <div id="rescue-companion" class="rescue-companion" aria-hidden="true"></div><div class="rescue-corgi-tip" id="rescue-corgi-tip" role="status"></div><div id="rescue-stop-mark" class="rescue-stop-mark" aria-hidden="true" hidden>멈춤!</div><div class="rescue-progress-track" aria-hidden="true"><i id="rescue-progress"></i></div><div class="rescue-world-note">같은 코어 · 같은 도착 높이</div>
       </div>
@@ -129,9 +138,13 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     const radians=lean*Math.PI/180;
     const handX=335-23*Math.cos(radians)+68*Math.sin(radians),handY=400-23*Math.sin(radians)-68*Math.cos(radians);
     root.querySelector('#gate-rope')!.setAttribute('d',`M${216+gateShift} 345L${handX+gateShift} ${handY}`);
+    // The explorer only takes a pose once a direction is chosen or the crate is dragged; the rope belongs to pulling.
+    const look = gateAction ?? (phase() === 1 && t < 0 ? 'push' : phase() === 1 && t > 0 ? 'pull' : 'idle');
+    for (const kind of ['idle', 'push', 'pull'] as const) root.querySelector<SVGElement>(`#gate-actor-${kind}`)!.style.display = look === kind ? '' : 'none';
+    root.querySelector<SVGElement>('#gate-rope')!.style.display = look === 'pull' ? '' : 'none';
     root.querySelector<HTMLElement>('#rescue-progress')!.style.width = `${Math.max(0, Math.min(1, t)) * 100}%`;
     scene?.configure(state.route, t, state.delivered);
-    walk?.sync(walkView(state, t));
+    walk?.sync(walkView(state, t, hall));
   }
   function placeGrip(next: CoreProjection) {
     projection = next; grip.style.left = `${next.core.x}px`; grip.style.top = `${next.core.y}px`;
@@ -219,7 +232,8 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     const step = phase();
     if (step !== lastStep) { if (lastStep !== -1) lockStage(); lastStep = step; }
     root.querySelector('#rescue-ground')!.setAttribute('d',step===0?'M225 406H686':'M35 406H686');
-    const coreMode = step === 2 && !use2D && !walking();
+    root.querySelector<SVGElement>('#rescue-ground')!.style.display = hallActive() ? 'none' : '';
+    const coreMode = step === 2 && !use2D && !walking() && !hallActive();
     root.querySelector('.rescue-playfield')!.classList.toggle('is-core-3d', coreMode);
     sceneHost.hidden = !coreMode;
     root.querySelector<HTMLElement>('#core-records')!.hidden = !coreMode && !(walking() && step === 2);
@@ -229,16 +243,19 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     renderRecords();
     for (const route of ['long', 'short']) root.querySelector(`#core-${route}-tag`)!.setAttribute('aria-pressed', String(state.route === route));
     if (coreMode && !sceneTried) prepareScene();
-    setMissionProgress(root,[state.measured,state.gate,hasFairComparison(state.runs),state.delivered],!state.measured ? '코어의 무게를 확인해요' : !state.gate ? '상자를 내 쪽으로 당겨요' : !hasFairComparison(state.runs) ? '같은 힘으로 두 길을 시험해요' : !state.delivered ? '도착하는 길로 옮겨요' : '점등할 준비가 됐어요!');
+    const wayOpen = state.gate && !hallActive();
+    setMissionProgress(root,[state.measured,wayOpen,hasFairComparison(state.runs),state.delivered],!state.measured ? '코어의 무게를 확인해요' : !state.gate ? '문 앞 상자를 움직여요' : !wayOpen ? '길을 막은 상자를 밀어요' : !hasFairComparison(state.runs) ? '같은 힘으로 두 길을 시험해요' : !state.delivered ? '도착하는 길로 옮겨요' : '점등할 준비가 됐어요!');
     root.querySelector<HTMLElement>('.rescue-stage')!.dataset.phase = String(step);
     root.querySelector<HTMLElement>('.rescue-playfield')!.classList.toggle('core-delivered', state.delivered);
-    root.querySelector('#rescue-corgi-tip')!.textContent = step === 0 ? state.zeroed ? '0을 맞췄어. 코어의 무게를 확인하자!' : '아무것도 없을 때 0이어야 해!' : step === 1 ? '코기 단서: 벽의 반대쪽으로 당기면?' : hasFairComparison(state.runs) ? '코기 단서: 같은 힘일 때 두 길의 결과가 달랐어!' : '코기 단서: 같은 힘으로 짧은 길과 긴 길을 비교해 봐!';
-    root.querySelector('#rescue-phase')!.textContent = [state.loaded ? state.zeroed ? '① 숫자를 확인하고 무게를 기록해요' : '① 코어를 내리고 빈 저울을 0으로 맞춰요' : state.zeroed ? '① 코어를 저울에 올려요' : '① 빈 저울을 0으로 맞춰요','② 상자를 직접 당겨요','③ 빗면을 따라 코어를 옮겨요'][step];
+    root.querySelector('#rescue-corgi-tip')!.textContent = step === 0 ? state.zeroed ? '0을 맞췄어. 코어의 무게를 확인하자!' : '아무것도 없을 때 0이어야 해!' : step === 1 ? gateBlocks >= doorHintAfter ? '코기 단서: 막혔다면 반대쪽은 어때?' : '코기 단서: 밀기와 당기기 중 하나를 해 봐!' : hallActive() ? '코기 단서: 두 상자 중 하나만 치워도 지나갈 수 있어!' : hasFairComparison(state.runs) ? '코기 단서: 같은 힘일 때 두 길의 결과가 달랐어!' : '코기 단서: 같은 힘으로 짧은 길과 긴 길을 비교해 봐!';
+    root.querySelector('#rescue-phase')!.textContent = [state.loaded ? state.zeroed ? '① 숫자를 확인하고 무게를 기록해요' : '① 코어를 내리고 빈 저울을 0으로 맞춰요' : state.zeroed ? '① 코어를 저울에 올려요' : '① 빈 저울을 0으로 맞춰요','② 문 앞 상자를 움직여요',hallActive() ? '② 길을 막은 상자를 밀어요' : '③ 빗면을 따라 코어를 옮겨요'][step];
     root.querySelector('#rescue-readout')!.textContent = state.measured ? `코어 ${coreWeight} g · ${state.delivered ? '도착!' : '작전 진행 중'}` : state.loaded ? '저울의 숫자를 읽어요' : state.zeroed ? '빈 저울 0 g 확인 ✓' : '빈 저울이 20 g이에요';
     root.querySelector<SVGElement>('#scale-art')!.style.display = step === 0 ? '' : 'none';
     root.querySelector<SVGElement>('#gate-art')!.style.display = step === 1 ? '' : 'none';
-    root.querySelector<SVGElement>('#route-art')!.style.display = step === 2 ? '' : 'none';
-    art.style.display = step === 1 ? 'none' : '';
+    root.querySelector<SVGElement>('#route-art')!.style.display = step === 2 && !hallActive() ? '' : 'none';
+    root.querySelector<SVGElement>('#hall-art')!.style.display = hallActive() ? '' : 'none';
+    root.querySelector<SVGElement>('#gate-stop-label')!.style.display = gateBlocks >= doorHintAfter ? '' : 'none';
+    art.style.display = step === 1 || hallActive() ? 'none' : '';
     const reading=(state.loaded ? coreWeight : 0) + (state.zeroed ? 0 : 20);
     const digits=root.querySelector('#rescue-scale-value')!;
     digits.textContent=`${reading} g`;
@@ -246,15 +263,17 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     lastScaleReading=reading;
     root.querySelector('#rescue-scale-zero')!.setAttribute('aria-disabled',String(busy));
     if (step === 0) controls.innerHTML = `<button data-rescue="load">${state.loaded ? '코어 내려놓기' : '코어 올려놓기'}</button><button data-rescue="zero">0 맞추기</button>${state.loaded ? '<button data-rescue="reading">측정값 확인·기록</button>' : ''}`;
-    if (step === 1) controls.innerHTML = `<span>나는 상자의 오른쪽!</span><button data-rescue="push" aria-pressed="${gateAction === 'push'}">← 벽 쪽으로 밀기</button><button data-rescue="pull" aria-pressed="${gateAction === 'pull'}">내 쪽으로 당기기 →</button>`;
-    if (step === 2) controls.innerHTML = `<div class="rescue-route-controls">${(['short','long'] as const).map(route => `<button data-route="${route}" aria-label="${route === 'short' ? '짧은 빗면' : '긴 빗면'}" aria-pressed="${state.route === route}" ${route==='long'&&firstShort()?'disabled':''}><span>${route === 'short' ? 'A' : 'B'}</span>${route === 'short' ? '짧은 빗면' : '긴 빗면'}</button>`).join('')}</div><label class="rescue-force-control${needsOtherForce() ? ' is-nudge' : ''}" for="rescue-force">미는 힘 <strong>${forceNames[state.force - 1]}</strong><i class="force-step-arrow" style="--level:${state.force}" aria-hidden="true"></i><input id="rescue-force" type="range" min="1" max="3" step="1" value="${state.force}" ${firstShort()?'disabled':''} aria-label="게임 속 미는 힘"></label><button data-rescue="retry">다시 출발</button>`;
+    if (step === 1) controls.innerHTML = `<span>나는 상자의 오른쪽!</span><button data-rescue="push" aria-pressed="${gateAction === 'push'}">밀기</button><button data-rescue="pull" aria-pressed="${gateAction === 'pull'}">당기기</button>`;
+    if (hallActive()) controls.innerHTML = `<span>어느 상자를 밀까요?</span>${(['back', 'front'] as const).map(lane => `<button data-hall="${lane}" aria-pressed="${hallLane === lane}">${lane === 'back' ? '위 상자' : '아래 상자'}</button>`).join('')}`;
+    else if (step === 2) controls.innerHTML = `<div class="rescue-route-controls">${(['short','long'] as const).map(route => `<button data-route="${route}" aria-label="${route === 'short' ? '짧은 빗면' : '긴 빗면'}" aria-pressed="${state.route === route}" ${route==='long'&&firstShort()?'disabled':''}><span>${route === 'short' ? 'A' : 'B'}</span>${route === 'short' ? '짧은 빗면' : '긴 빗면'}</button>`).join('')}</div><label class="rescue-force-control${needsOtherForce() ? ' is-nudge' : ''}" for="rescue-force">미는 힘 <strong>${forceNames[state.force - 1]}</strong><i class="force-step-arrow" style="--level:${state.force}" aria-hidden="true"></i><input id="rescue-force" type="range" min="1" max="3" step="1" value="${state.force}" ${firstShort()?'disabled':''} aria-label="게임 속 미는 힘"></label><button data-rescue="retry">다시 출발</button>`;
     for(const id of ['#core-long-tag']) root.querySelector<HTMLButtonElement>(id)!.disabled=firstShort();
-    if(step===2&&firstShort()) root.querySelector('#rescue-corgi-tip')!.textContent='먼저 A 짧은 빗면을 작은 힘으로 밀어 보자!';
+    if(step===2&&firstShort()&&!hallActive()) root.querySelector('#rescue-corgi-tip')!.textContent='먼저 A 짧은 빗면을 작은 힘으로 밀어 보자!';
     controls.inert = busy;
-    handle.hidden = step === 0; handle.disabled = busy || stageLock || state.delivered || (coreMode && !scene);
-    handle.textContent = step === 2 ? '코어 눌러서 밀기' : '상자 조금 움직이기 →';
-    root.querySelector('#rescue-gesture-help')!.textContent = ['코어를 저울 위로 끌어요 · 아래 버튼으로도 옮길 수 있어요','상자를 오른쪽으로 끌어요 · Enter를 누르고 있거나 버튼으로 조금씩 움직여요','그림의 길을 고르고 코어를 따라 끌어요 · Enter 누르기 / 버튼도 가능해요'][step];
-    root.querySelector('#rescue-checks')!.innerHTML = [[state.measured,'무게 확인'],[state.gate,'길 열기'],[hasFairComparison(state.runs),'같은 힘 비교'],[state.delivered,'코어 도착']].map(([done,label])=>`<span class="${done ? 'done' : ''}">${done ? '✓' : '○'} ${label}</span>`).join('');
+    handle.hidden = step === 0; handle.disabled = (busy && !hallPushing) || stageLock || state.delivered || (coreMode && !scene) || (step === 1 && !gateAction) || (hallActive() && !hallLane);
+    handle.textContent = hallActive() ? '밀기 · 누르고 있기' : step === 2 ? '코어 눌러서 밀기' : '고른 쪽으로 조금 움직이기';
+    root.querySelector('#rescue-gesture-help')!.textContent = hallActive() ? '상자를 고르고 밀기를 누르고 있어요 · 오래 누를수록 힘이 커져요' : ['코어를 저울 위로 끌어요 · 아래 버튼으로도 옮길 수 있어요','상자를 끌거나, 밀기·당기기를 고른 뒤 아래 버튼으로 움직여요','그림의 길을 고르고 코어를 따라 끌어요 · Enter 누르기 / 버튼도 가능해요'][step];
+    drawHall();
+    root.querySelector('#rescue-checks')!.innerHTML = [[state.measured,'무게 확인'],[wayOpen,'길 열기'],[hasFairComparison(state.runs),'같은 힘 비교'],[state.delivered,'코어 도착']].map(([done,label])=>`<span class="${done ? 'done' : ''}">${done ? '✓' : '○'} ${label}</span>`).join('');
     root.querySelector('#rescue-runs')!.innerHTML = state.runs.slice(-4).map(run=>`<div class="result-row"><span>${run.route === 'long' ? '긴 길' : '짧은 길'} · ${forceNames[run.force-1]}</span><strong>${run.success ? '도착 ✓' : '멈춤'}</strong></div>`).join('');
     root.querySelector('#rescue-insight')!.textContent = hasFairComparison(state.runs) ? `발견! ${comparisonHint(state.runs, state.force)}` : comparisonHint(state.runs, state.force);
     root.querySelector('#rescue-used-clue')!.textContent = usedClue;
@@ -296,7 +315,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     state.measured = true; restProgress = 0;
     tell(`코어는 ${coreWeight} g! ${say('이제 벽 옆 상자를 움직여 길을 열어요.', '이제 오른쪽으로 가서 문을 막은 상자를 움직여요.')}`);
     companion.setMood('success'); context.sound(470); commit();
-    controls.querySelector<HTMLButtonElement>('[data-rescue="pull"]')?.focus();
+    controls.querySelector<HTMLButtonElement>('[data-rescue="push"]')?.focus();
     return true;
   }
   function setManualLoad(loaded: boolean) {
@@ -318,7 +337,8 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     if (action === 'load') { if (setManualLoad(!state.loaded)) return; tell(state.loaded ? '코어를 올렸어요. 영점과 숫자를 확인해요.' : '코어를 내렸어요. 빈 저울이 0 g일까요?'); }
     if (action === 'zero') { if (state.loaded) tell('코어를 먼저 내려놓고 빈 저울을 0으로 맞춰요.'); else { state.zeroed = true; tell('빈 저울이 0 g이에요. 다시 코어를 올려요.'); } }
     if (action === 'reading') { openWeightDialog(); return; }
-    if (action === 'push' || action === 'pull') { gateAction = action; restProgress = 0; tell(action === 'push' ? '벽 쪽으로 밀면 움직일 수 있을까요?' : '내 쪽으로 당겨 봐요.'); }
+    if (action === 'push' || action === 'pull') { gateAction = action; restProgress = 0; tell(`${action === 'push' ? '밀기' : '당기기'}를 골랐어요. 상자를 끌거나 아래 버튼으로 움직여 봐요.`); }
+    if (button.dataset.hall) { hallLane = button.dataset.hall as HallLane; tell('이 상자를 밀어 볼까요? 밀기를 누르고 있어요.'); }
     if (button.dataset.route) { selectRoute(button.dataset.route as RescueRun['route']); return; }
     if (action === 'retry') { reset(); tell(`출발점으로 돌아왔어요. ${nextHint()}`); }
     context.sound(470); commit();
@@ -397,8 +417,12 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   function finishTravel(cancelled = false) {
     if (cancelled) { restProgress = 0; tell('조작이 멈춰 출발점으로 돌아왔어요. 다시 움직여 봐요.'); companion.setMood('observe'); }
     else if (phase() === 1) {
-      if (travel >= .95) { state.gate = true; restProgress = 0; walkMisses = 0; walk?.react('cheer'); tell('내 쪽으로 당겨 길이 열렸어요! 이제 코어를 빗면으로 옮겨요.'); companion.setMood('success'); context.sound(730); }
-      else { restProgress = 0; walkMisses++; tell(travel < 0 ? say('왼쪽은 벽이라 막혔어요. 내 쪽인 오른쪽으로 당겨 봐요.', '문틀 턱에 걸려 밀리지 않아요. 반대로 내 쪽으로 당겨 봐요.') : say('오른쪽으로 조금 더 당겨 길을 열어요.', '당기기 버튼을 조금 더 누르고 있어요.')); companion.setMood('observe'); }
+      if (travel >= .95) { state.gate = true; restProgress = 0; walkMisses = 0; walk?.react('cheer'); tell(`상자가 내 쪽으로 와서 문이 열렸어요! ${say('문 너머 길을 막은 상자 두 개 중 하나를 밀어 치워요.', '문을 지나 길을 막은 상자 쪽으로 걸어가요.')}`); companion.setMood('success'); context.sound(730); }
+      else {
+        restProgress = 0; walkMisses++;
+        if (travel < 0) gateBlocks++;
+        tell(travel < 0 ? gateBlocks >= doorHintAfter ? doorHint() : '상자가 꿈쩍하지 않아요.' : say('조금 더 움직여 길을 열어요.', '버튼을 조금 더 누르고 있어요.')); companion.setMood('observe');
+      }
     } else if (phase() === 2) {
       if (canLift(state.route,state.force) && travel >= .95) recordRun(true);
       else if (!canLift(state.route,state.force) && travel >= stallTravel) recordRun(false);
@@ -418,6 +442,10 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   svg.addEventListener('pointerdown', event => {
     if (busy || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const target = event.target as Element;
+    const crate = target.closest<SVGGElement>('[data-hall-crate]');
+    if (crate && hallActive()) {
+      event.preventDefault(); hallLane = crate.dataset.hallCrate as HallLane; hallPointer = event.pointerId; svg.setPointerCapture(event.pointerId); hallPush(hallLane); return;
+    }
     const route = target.closest('[data-route]')?.getAttribute('data-route');
     if (route && phase() === 2) { selectRoute(route as RescueRun['route']); return; }
     if (state.delivered) return;
@@ -433,9 +461,9 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     else if (phase() === 1) drawTravel((p.x - start.x) / 145);
     else { const dx = 628-origin.x, dy = -166; drawTravel(((p.x-start.x)*dx + (p.y-start.y)*dy)/(dx*dx+dy*dy)); }
   }, { signal });
-  svg.addEventListener('pointerup', event=>endPointer(event,false), { signal });
-  svg.addEventListener('pointercancel', event=>endPointer(event,true), { signal });
-  svg.addEventListener('lostpointercapture', event=>endPointer(event,true), { signal });
+  svg.addEventListener('pointerup', event=>{ if (hallPointer === event.pointerId) { hallPointer = null; hallStop(); return; } endPointer(event,false); }, { signal });
+  svg.addEventListener('pointercancel', event=>{ if (hallPointer === event.pointerId) { hallPointer = null; hallStop(); return; } endPointer(event,true); }, { signal });
+  svg.addEventListener('lostpointercapture', event=>{ if (hallPointer === event.pointerId) { hallPointer = null; hallStop(); return; } endPointer(event,true); }, { signal });
   function stopCorePointer(event: Pick<PointerEvent, 'pointerId'>, cancelled: boolean) {
     if (corePointer !== event.pointerId) return;
     corePointer = null; busy = false;
@@ -461,14 +489,15 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     if (!busy && state.delivered && rescueReady(state)) finish.click();
   }, { signal });
   function stepAlternative() {
-    if (busy || stageLock || phase() === 0 || state.delivered) return;
+    if (busy || stageLock || phase() === 0 || state.delivered || hallActive()) return;
+    if (phase() === 1 && !gateAction) { tell('먼저 밀기나 당기기를 골라요.'); return; }
     if (inspecting) overview();
     if (phase() === 1 && gateAction === 'push') { drawTravel(-.07); finishTravel(); commit(); return; }
     restProgress = Math.min(1, restProgress + .2); drawTravel(restProgress); companion.setMood('effort');
     const threshold = phase() === 1 || canLift(state.route,state.force) ? .95 : stallTravel;
     if (travel >= threshold) { finishTravel(); commit(); }
   }
-  handle.addEventListener('click', event => { if (phase() === 2 && scene && event.detail > 0) return; stepAlternative(); }, { signal });
+  handle.addEventListener('click', event => { if (hallPressed) { hallPressed = false; return; } if (phase() === 2 && scene && event.detail > 0) return; stepAlternative(); }, { signal });
   function stopButton(cancelled: boolean, tap = false) {
     if (buttonPointer === null) return;
     const pointer = buttonPointer; buttonPointer = null; busy = false; cancelAnimationFrame(buttonFrame);
@@ -484,6 +513,10 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   }
   let buttonStarted = 0;
   handle.addEventListener('pointerdown', event => {
+    if (hallActive()) {
+      if (!hallLane || busy || stageLock || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      event.preventDefault(); handle.focus(); hallPointer = event.pointerId; hallPressed = true; handle.setPointerCapture(event.pointerId); hallPush(hallLane); return;
+    }
     if (phase() !== 2 || !scene || busy || stageLock || state.delivered || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (inspecting) overview();
     event.preventDefault(); handle.focus(); buttonPointer = event.pointerId; handle.setPointerCapture(event.pointerId);
@@ -497,9 +530,54 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     };
     buttonFrame = requestAnimationFrame(tick);
   }, { signal });
-  handle.addEventListener('pointerup', () => stopButton(false, performance.now() - buttonStarted < 250), { signal });
-  handle.addEventListener('pointercancel', () => stopButton(true), { signal });
-  handle.addEventListener('lostpointercapture', () => stopButton(true), { signal });
+  handle.addEventListener('pointerup', () => { if (hallPointer !== null) { hallPointer = null; hallStop(); return; } stopButton(false, performance.now() - buttonStarted < 250); }, { signal });
+  handle.addEventListener('pointercancel', () => { hallPointer = null; hallStop(); stopButton(true); }, { signal });
+  handle.addEventListener('lostpointercapture', () => { hallPointer = null; hallStop(); stopButton(true); }, { signal });
+  // ── Boxes behind the door: hold to push. The force grows while held and is gone on release (coreObstacleRules). ──
+  function hallPush(lane: HallLane) {
+    if (!active || hallPushing || !hallActive() || busy || stageLock) return;
+    hallLane = lane; hallPushing = true; hallHeld = 0; hallLast = 0; busy = true; companion.setMood('effort');
+    if (walking()) { walkHolding = true; walk?.hold('box', lane); }
+    let saying = '';
+    const tick = (now: number) => {
+      if (!active || !hallPushing) return;
+      const dt = hallLast ? Math.min(.05, (now - hallLast) / 1000) : 0; hallLast = now; hallHeld += dt;
+      const before = hall[lane]; hall = pushHall(hall, lane, hallHeld, dt); walk?.sync(walkView(state, restProgress, hall)); drawHall();
+      if (hall.cleared) { hallStop(); hallOpened(lane); return; }
+      const line = hall[lane] > before ? '상자가 움직여요. 계속 밀어요!' : '아직 꿈쩍하지 않아요. 계속 눌러 힘을 키워 봐요.';
+      if (line !== saying) { saying = line; tell(line); }
+      hallFrame = requestAnimationFrame(tick);
+    };
+    hallFrame = requestAnimationFrame(tick);
+  }
+  function hallStop() {
+    if (!hallPushing) return;
+    hallPushing = false; cancelAnimationFrame(hallFrame); busy = false; walkHolding = false; walk?.hold(null);
+    if (!hall.cleared) { tell(hallLane && hall[hallLane] > 0 ? '손을 떼니 상자가 멈췄어요. 다시 누르면 힘이 처음부터 커져요.' : '아직 꿈쩍하지 않았어요. 더 오래 눌러 힘을 키우거나 다른 상자를 밀어 봐요.'); companion.setMood('observe'); }
+    hallHeld = 0; walkKey = ''; update();
+  }
+  function hallOpened(lane: HallLane) {
+    walk?.react('cheer'); companion.setMood('success'); context.sound(730); lockStage();
+    tell(`상자가 구멍에 쏙 들어가 길이 열렸어요! ${hallWeight(lane) === 'heavy' ? '무거운 상자라 힘이 커진 뒤에야 움직였어요.' : '가벼운 상자라 작은 힘에도 금방 움직였어요.'} ${say('이제 빗면으로 코어를 옮겨요.', '빗면 입구로 걸어가요.')}`);
+    commit();
+  }
+  /** The bench picture of the two boxes, and the push arrow in both views: thicker and longer as the force grows. */
+  function drawHall() {
+    const force = hallPushing ? pushForce(hallHeld) : 0, arrow = root.querySelector<HTMLElement>('#walk-box-force')!;
+    arrow.hidden = !hallPushing || !walking(); arrow.style.setProperty('--force', force.toFixed(3));
+    if (walking()) return;
+    for (const lane of ['back', 'front'] as const) {
+      const g = lane === 'back' ? 262 : 406, x = 118 * hall[lane], sunk = hall.cleared === lane ? 100 : 0;
+      root.querySelector(`[data-hall-crate="${lane}"]`)!.setAttribute('transform', `translate(${x},${sunk})`);
+      const student = root.querySelector<SVGImageElement>(`[data-hall-student="${lane}"]`)!;
+      student.style.display = hallLane === lane ? '' : 'none'; student.setAttribute('transform', `translate(${x},0)`);
+      // The push arrow rides on the box face, at the student's hands.
+      if (hallLane === lane) root.querySelector('#hall-force')!.setAttribute('d', force ? `M${340 + x} ${g - 56}h${24 + force * 66}` : '');
+    }
+    root.querySelector<SVGElement>('#hall-idle')!.style.display = hallLane ? 'none' : '';
+    root.querySelector('#hall-force')!.setAttribute('stroke-width', String(4 + force * 8));
+    if (!hallLane) root.querySelector('#hall-force')!.setAttribute('d', '');
+  }
   function stopKey(cancelled: boolean) { if (!keyHeld) return; keyHeld = false; busy = false; cancelAnimationFrame(frame); walkHolding = false; walk?.hold(null); finishTravel(cancelled); commit(); }
   /** One held effort on the crate or the core: Enter on the bench, the hold buttons when walking. */
   function beginHold() {
@@ -514,7 +592,15 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     frame = requestAnimationFrame(tick);
   }
   root.addEventListener('keydown', event => {
+    const crate = (event.target as Element).closest?.<SVGGElement>('[data-hall-crate]');
+    if (['Enter',' '].includes(event.key) && hallActive() && (crate || event.target === handle)) {
+      event.preventDefault(); if (event.repeat) return;
+      if (crate) hallLane = crate.dataset.hallCrate as HallLane;
+      if (hallLane) hallPush(hallLane); else tell('먼저 밀 상자를 골라요.');
+      return;
+    }
     if (!['Enter',' '].includes(event.key) || ![art,gate,handle,grip].includes(event.target as typeof art)) return;
+    if (phase() === 1 && !gateAction) { event.preventDefault(); tell('먼저 밀기나 당기기를 골라요.'); return; }
     if (phase() === 2 && state.delivered) { event.preventDefault(); if (rescueReady(state)) finish.click(); return; }
     if (phase() === 2 && !use2D && !scene) return;
     if (phase() === 0) {
@@ -525,11 +611,11 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     event.preventDefault(); if (busy || stageLock || state.delivered || event.repeat) return;
     beginHold();
   }, { signal });
-  root.addEventListener('keyup', event=>{ if (walkHolding) return; if (['Enter',' '].includes(event.key) && (keyHeld || [art,gate,handle,grip].includes(event.target as typeof art))) { event.preventDefault(); if (keyHeld) stopKey(false); } }, { signal });
+  root.addEventListener('keyup', event=>{ if (hallPushing && ['Enter',' '].includes(event.key)) { event.preventDefault(); hallStop(); return; } if (walkHolding) return; if (['Enter',' '].includes(event.key) && (keyHeld || [art,gate,handle,grip].includes(event.target as typeof art))) { event.preventDefault(); if (keyHeld) stopKey(false); } }, { signal });
   root.addEventListener('focusout', event=>{ if (keyHeld && [art,gate,handle,grip].includes(event.target as typeof art)) stopKey(true); }, { signal });
   function cancelInput() {
     walkKeys.clear(); padDirection = null; walk?.move(0, 0);
-    stopKey(true); stopButton(true);
+    hallPointer = null; hallStop(); stopKey(true); stopButton(true);
     if (held !== null) endPointer({ pointerId: held }, true);
     if (corePointer !== null) stopCorePointer({ pointerId: corePointer }, true);
   }
@@ -570,12 +656,10 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     if (!active || walkLoading || walk || !walking()) return;
     walkLoading = true;
     const loadingNote = root.querySelector<HTMLElement>('#walk-loading')!; loadingNote.hidden = false;
-    const step = phase(), startAt = step === 0 ? walkCourse.spawn : walkCheckpoint(step === 1 ? walkCourse.sillX + 1 : -5, step === 2);
+    const step = phase(), startAt = step === 0 ? walkCourse.spawn : walkCheckpoint(step === 1 ? walkCourse.scale.x : hallActive() ? walkCourse.hallX : -5, step === 2);
     import('../three/walkStage').then(module => active && walkOn ? module.createWalkStage(walkHost, signal, startAt, {
       frame: onWalkFrame,
-      bump: () => { tell('바퀴잠금 봇에 부딪혔어요! 코어와 기록은 그대로예요.'); context.sound(300); },
       returned: () => tell('직전 지점으로 돌아왔어요. 다시 가 봐요.'),
-      jumped: () => context.cue('jump'),
     }) : undefined).then(stage => {
       walkLoading = false;
       if (!stage) return;
@@ -592,7 +676,9 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     const actions = walkChoices(), locked = busy || stageLock, key = `${actions.join()}|${locked}`;
     if (key === walkKey) return;
     walkKey = key;
-    walkContext.innerHTML = actions.map((action, index) => { const hold = walkHoldActions.includes(action); return `<button type="button" class="walk-action${index ? '' : ' is-primary'}${hold ? ' is-hold' : ''}" data-walk-action="${action}"${locked ? ' disabled' : ''}>${walkActionLabels[action]}${hold ? '<small>누르고 있기</small>' : ''}</button>`; }).join('');
+    // At the door both buttons look the same (no first pick, both held), so the explorer finds out by trying.
+    const even = actions.includes('push-crate');
+    walkContext.innerHTML = actions.map((action, index) => { const hold = even || walkHoldActions.includes(action); return `<button type="button" class="walk-action${index || even ? '' : ' is-primary'}${hold ? ' is-hold' : ''}" data-walk-action="${action}"${locked ? ' disabled' : ''}>${walkActionLabels[action]}${hold ? '<small>누르고 있기</small>' : ''}</button>`; }).join('');
   }
   function syncWalk(step: number) {
     const on = walking();
@@ -609,9 +695,11 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     for (const route of ['short', 'long'] as const) { const tag = root.querySelector<HTMLElement>(`#walk-${route}-tag`)!; tag.classList.toggle('is-selected', step === 2 && state.route === route); tag.classList.toggle('is-locked', routeLocked(state, route)); }
     walkLookButton.hidden = step !== 2 || mounted3D; walkLookButton.disabled = busy || stageLock;
     walkLookButton.textContent = walkLook ? '전체 보기' : '코어 확대'; walkLookButton.setAttribute('aria-pressed', String(walkLook));
-    const clue = step === 1 ? '코기 단서: 밀어서 안 움직이면 반대로 당기면?' : root.querySelector('#rescue-corgi-tip')!.textContent ?? '';
+    const clue = step === 1 ? gateBlocks >= doorHintAfter ? doorHint() : '코기 단서: 밀기와 당기기 중 하나를 골라 해 봐!'
+      : hallActive() ? walkPlace === 'box-back' || walkPlace === 'box-front' ? '밀기를 누르고 있어요. 오래 누를수록 힘이 커져요.' : '두 상자 중 하나를 골라 밀어 길을 열어요.'
+      : root.querySelector('#rescue-corgi-tip')!.textContent ?? '';
     root.querySelector('#walk-tip')!.textContent = walkLook ? '방향판의 왼쪽·오른쪽으로 코어를 돌려 모양을 살펴봐요.'
-      : walkMisses >= 3 ? `콩이: ${step === 1 ? '밀어서 안 움직이면 반대로 내 쪽으로 당겨 봐!' : nextHint()} 어려우면 위의 ‘기존 방식으로 하기’로 바꿔도 돼.`
+      : walkMisses >= 3 ? `콩이: ${step === 1 ? gateBlocks >= doorHintAfter ? doorHint() : '버튼을 끝까지 누르고 있어 봐!' : nextHint()} 어려우면 위의 ‘기존 방식으로 하기’로 바꿔도 돼.`
       : walkWaiting(state, walkPlace) || clue;
     renderWalkActions();
   }
@@ -620,7 +708,8 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     walkFrame = next;
     // Footsteps every 300 ms while the explorer walks on the floor (not in the air, not holding the crate or the core).
     if (next.stepping && !walkBlocked()) { const now = performance.now(); if (now - lastFootstep >= 300) { lastFootstep = now; context.cue('step'); } }
-    const place = walkZone(next.spot, state);
+    const place = walkZone(next.spot, state, hall);
+    const arrow = root.querySelector<HTMLElement>('#walk-box-force')!; arrow.style.left = `${next.box.x}px`; arrow.style.top = `${next.box.y}px`;
     if (place !== walkPlace) { walkPlace = place; walkRefused = null; syncWalk(phase()); }
     // Walking into a ramp entrance picks that ramp; the bench's own rule may still refuse the long one.
     const route = routeToSelect(state, walkPlace);
@@ -639,7 +728,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     if (action === 'reading') openWeightDialog();
     if (action === 'push-crate') {
       // The crate nudges against the stoppers and comes back: the same "blocked" result as on the bench.
-      gateAction = 'push'; busy = true; restProgress = 0; drawTravel(-.07); companion.setMood('effort'); update();
+      gateAction = 'push'; busy = true; restProgress = 0; drawTravel(-.07); walk.react('push'); companion.setMood('effort'); update();
       walkTimer = window.setTimeout(() => { if (!active) return; busy = false; finishTravel(); commit(); }, 320);
     }
     if (action === 'retry' && (walkPlace === 'short' || walkPlace === 'long')) selectRoute(walkPlace);
@@ -647,6 +736,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   }
   function walkHoldStart(action: WalkAction) {
     if (busy || stageLock || state.delivered || !walk || walkHolding) return;
+    if (action === 'push-box') { if (walkPlace === 'box-back' || walkPlace === 'box-front') hallPush(walkPlace === 'box-back' ? 'back' : 'front'); return; }
     if (action === 'pull-crate') gateAction = 'pull';
     walkHolding = true; walk.hold(action === 'pull-crate' ? 'pull' : 'push'); beginHold();
   }
@@ -656,11 +746,9 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     if (!found || !walkHoldActions.includes(found.action) || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault(); try { found.button.setPointerCapture(event.pointerId); } catch { /* the pointer is already gone */ } walkHoldStart(found.action);
   }, { signal });
-  for (const type of ['pointerup', 'pointercancel'] as const) walkContext.addEventListener(type, () => { if (walkHolding) stopKey(type === 'pointercancel'); }, { signal });
+  for (const type of ['pointerup', 'pointercancel'] as const) walkContext.addEventListener(type, () => { if (hallPushing) hallStop(); else if (walkHolding) stopKey(type === 'pointercancel'); }, { signal });
   walkContext.addEventListener('click', event => { const found = actionOf(event); if (found && !walkHoldActions.includes(found.action)) walkTap(found.action); }, { signal });
   walkContext.addEventListener('contextmenu', event => event.preventDefault(), { signal });
-  root.querySelector('#walk-jump')!.addEventListener('pointerdown', event => { event.preventDefault(); if (!walkBlocked()) walk?.jump(); }, { signal });
-  root.querySelector('#walk-jump')!.addEventListener('click', event => { if ((event as MouseEvent).detail === 0 && !walkBlocked()) walk?.jump(); }, { signal });
   root.querySelector('#walk-force')!.addEventListener('click', event => {
     const level = Number((event.target as Element).closest<HTMLButtonElement>('[data-walk-force]')?.dataset.walkForce);
     if (!level || busy || stageLock || firstShort() || state.force === level) return;
@@ -680,14 +768,13 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     release: () => { padDirection = null; walkSteer(); },
     cancel: () => { padDirection = null; walkSteer(); },
   });
-  // Keyboard: arrows or WASD walk, Space jumps, E or Enter is the first button of the place.
+  // Keyboard: arrows or WASD walk, E or Enter is the first button of the place.
   const walkKeyTarget = (event: KeyboardEvent) => { const target = event.target as Element | null; return !target?.closest?.('input,textarea,select,dialog') && (!target?.closest?.('button,a,summary,[role=button]') || !!target.closest('.walk-host')); };
   document.addEventListener('keydown', event => {
     if (walkBlocked() || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     const direction = mapKeyDirection(event);
     if (direction) { if ((event.target as Element | null)?.closest?.('input,textarea,select,dialog')) return; event.preventDefault(); walkKeys.set(event.code || event.key, direction); walkSteer(); return; }
     if (!walkKeyTarget(event)) return;
-    if (event.code === 'Space') { event.preventDefault(); if (!event.repeat) walk?.jump(); return; }
     if (event.code === 'KeyE' || event.key === 'Enter') {
       event.preventDefault(); if (event.repeat) return;
       const action = walkChoices()[0]; if (!action) return;
@@ -697,7 +784,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   document.addEventListener('keyup', event => {
     if (mapKeyDirection(event)) { walkKeys.delete(event.code || event.key); walkSteer(); return; }
     if (!walking()) return;
-    if (event.code === 'Space' && walkKeyTarget(event)) event.preventDefault();
+    if ((event.code === 'KeyE' || event.key === 'Enter') && hallPushing) { event.preventDefault(); hallStop(); return; }
     if ((event.code === 'KeyE' || event.key === 'Enter') && walkHolding) { event.preventDefault(); stopKey(false); }
   }, { signal });
   // The workshop stands still while a popup is open or the tab is hidden.
@@ -710,6 +797,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     cancelAnimationFrame(frame);
     cancelAnimationFrame(buttonFrame);
     cancelAnimationFrame(slideFrame);
+    cancelAnimationFrame(hallFrame);
     clearTimeout(stageTimer);
     clearTimeout(stopTimer);
     events.abort();

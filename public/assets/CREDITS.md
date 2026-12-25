@@ -70,3 +70,7 @@
 ## 용수철저울 몸통·눈 그림 · 2026-12-25
 
 `game/spring-scale.webp`(298×900)와 `game/spring-eye.webp`(200×134)는 Codex CLI 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 한 장씩 생성했다. 몸통은 전자저울 그림 `game/scale.webp`, 눈은 학생 그림 `game/student-observe.webp`를 화풍 참고로 넣었다. 글자·눈금·바늘 없음(눈금·숫자·바늘은 코드로 그림). 몸통은 눈금판 칸을 넓히려고 몸통 가운데만 가로로 늘린 뒤(고리·갈고리 비율 유지) 줄였다. 원본 PNG는 외장 SSD `references/upgrade-20261225/spring-scale-body.png`, `spring-scale-body-wide.png`, `spring-eye.png`(git 제외).
+
+## 코어 작업장 바닥 구덩이 그림 · 2026-12-25
+
+`run-stage/floor-pit.webp`(열린 구덩이)와 `run-stage/floor-pit-full.webp`(상자로 메운 구덩이, 둘 다 416×512)는 Codex CLI 이미지 도구(GPT 이미지, `gpt-imagegen` 스킬)로 한 장씩 생성했다. 열린 구덩이는 걷기 무대 바닥 `run-stage/floor.webp`와 벽판 `run-stage/panel.webp`를, 메운 구덩이는 열린 구덩이 그림과 상자 `props/wood-crate.webp`를 화풍 참고로 넣었다. 원본 PNG는 `references/upgrade-20261225/`에 있다. 앱 제작자 보유.

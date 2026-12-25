@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Capsule } from 'three/addons/math/Capsule.js';
 import { Octree } from 'three/addons/math/Octree.js';
 import { coreRoutePoint, coreRoutes, type CoreRoute } from '../coreSceneModel';
-import { coreHoldSpot, corePlace, crateHoldSpot, crateX, walkCheckpoint, walkCourse, type WalkSpot, type WalkView } from '../rescueWalkModel';
+import { coreHoldSpot, corePlace, crateHoldSpot, crateX, hallBoxX, hallHoldSpot, walkCheckpoint, walkCourse, type WalkSpot, type WalkView } from '../rescueWalkModel';
+import { closedHall, hallLanes, type HallLane } from '../coreObstacleRules';
 import { coreAssets } from './coreAssets';
 
 // The walking version of the core mission: a one-way workshop the explorer walks through.
@@ -10,20 +11,21 @@ import { coreAssets } from './coreAssets';
 // What the experiment does is not decided here: rescue.ts tells this scene where the crate and the core are.
 type ScreenPoint = { x: number; y: number };
 /** stepping: the explorer is walking on the floor (the walk strip is showing), for footstep sounds. */
-export type WalkFrame = { spot: WalkSpot; scale: ScreenPoint; short: ScreenPoint; long: ScreenPoint; core: ScreenPoint; stepping?: boolean };
-export type WalkHold = 'pull' | 'push' | null;
+/** box: above the box being pushed (or the back one), for the force arrow. */
+export type WalkFrame = { spot: WalkSpot; scale: ScreenPoint; short: ScreenPoint; long: ScreenPoint; core: ScreenPoint; box: ScreenPoint; stepping?: boolean };
+/** pull: the door crate; box: a box behind the door; push: the core on a ramp. */
+export type WalkHold = 'pull' | 'box' | 'push' | null;
 export interface WalkStage {
   sync(view: WalkView): void;
   move(x: number, z: number): void;
-  jump(): void;
-  hold(kind: WalkHold): void;
-  react(kind: 'cheer' | 'flinch'): void;
+  hold(kind: WalkHold, lane?: HallLane): void;
+  react(kind: 'cheer' | 'flinch' | 'push'): void;
   setPaused(paused: boolean): void;
   inspect(on: boolean): void;
   dock(): Promise<boolean>;
   dispose(): void;
 }
-export type WalkEvents = { frame(frame: WalkFrame): void; bump(): void; returned(): void; jumped?(): void };
+export type WalkEvents = { frame(frame: WalkFrame): void; returned(): void };
 
 type Strip = { file: string; frames: number; fps: number; cols?: number; rows?: number; row?: number };
 const art = `${import.meta.env.BASE_URL}assets/`;
@@ -32,18 +34,16 @@ const strips = {
   walk: { file: 'run-stage/explorer-walk.webp', frames: 6, fps: 10 },
   push: { file: 'run-stage/explorer-push.webp', frames: 6, fps: 8 },
   pull: { file: 'run-stage/explorer-pull.webp', frames: 5, fps: 7 },
-  jump: { file: 'run-stage/explorer-jump.webp', frames: 1, fps: 1 },
   cheer: { file: 'run-stage/explorer-cheer.webp', frames: 1, fps: 1 },
   corgi: { file: 'run-stage/corgi-walk.webp', frames: 6, fps: 10 },
-  bot: { file: 'run-stage/bot-walk.webp', frames: 6, fps: 8 },
 } satisfies Record<string, Strip>;
 const pictures = {
   core: 'props/core-cargo.webp', crate: 'props/wood-crate.webp', scale: 'game/scale.webp', wood: 'textures/workshop-wood.webp',
-  floor: 'run-stage/floor.webp', pile: 'run-stage/parts-pile.webp', wall: 'run-stage/wall.webp', panel: 'run-stage/panel.webp', dock: 'run-stage/dock.webp',
+  floor: 'run-stage/floor.webp', pit: 'run-stage/floor-pit.webp', pitFull: 'run-stage/floor-pit-full.webp', wall: 'run-stage/wall.webp', panel: 'run-stage/panel.webp', dock: 'run-stage/dock.webp',
   shelf: 'run-stage/decor-shelf.webp', barrels: 'run-stage/decor-barrels.webp', bench: 'run-stage/decor-bench.webp',
 };
 
-const GRAVITY = 24, JUMP = 7.4, ACCEL = 42, DAMPING = 12, RADIUS = .3, BODY = 1.1;
+const GRAVITY = 24, ACCEL = 42, DAMPING = 12, RADIUS = .3, BODY = 1.1;
 
 // Figures and props are upright pictures that stand straight on the floor. A camera-facing sprite would lean back
 // under this raised view and cut into whatever stands behind it.
@@ -88,7 +88,7 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
   catch (error) { textures.forEach(texture => texture.dispose()); throw error; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor('#102a33');
-  renderer.domElement.setAttribute('aria-label', '탐구자가 걸어 다니는 코어 작업장. 왼쪽부터 저울, 막힌 문, 두 빗면, 중앙 장치가 이어져요.');
+  renderer.domElement.setAttribute('aria-label', '탐구자가 걸어 다니는 코어 작업장. 왼쪽부터 저울, 막힌 문, 길을 막은 두 상자, 두 빗면, 중앙 장치가 이어져요.');
   host.prepend(renderer.domElement);
 
   const scene = new THREE.Scene(), solid = new THREE.Group(), geometries: THREE.BufferGeometry[] = [], materials: THREE.Material[] = [];
@@ -108,7 +108,7 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); parent.add(mesh); return mesh;
   }
   const unseen = new THREE.MeshBasicMaterial({ visible: false }); materials.push(unseen);
-  const { minX, maxX, halfDepth, gateX, doorHalf, sillX, pileX } = walkCourse, length = maxX - minX + 2, midX = (minX + maxX) / 2;
+  const { minX, maxX, halfDepth, gateX, doorHalf, hallX, boxHalf, hallDoor, laneZ } = walkCourse, length = maxX - minX + 2, midX = (minX + maxX) / 2;
   const dark = paint('#233c47'), brass = paint('#c9a45c');
   box(length + 12, 1, halfDepth * 2 + 1.2, paint('#ffffff', tiled(picture.floor, (length + 12) / 2.4, (halfDepth * 2 + 1.2) / 2.4)), midX, -.5, 0);
   // Back wall: one long painted wall, mirrored so it repeats without a seam.
@@ -124,7 +124,7 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     geometries.push(mesh.geometry); materials.push(mesh.material); mesh.position.set(x, y + height / 2, z); scene.add(mesh); return mesh;
   };
   // Furniture along the back wall. It is only looked at, but nobody can stand inside it.
-  for (const [texture, width, x] of [[picture.shelf, 2, minX + .95], [picture.barrels, 1.7, sillX + 2.2], [picture.bench, 2.3, -4.6]] as const) {
+  for (const [texture, width, x] of [[picture.shelf, 2, minX + .95], [picture.barrels, 1.7, gateX - 1.8], [picture.bench, 2.3, -4.6]] as const) {
     flat(texture, width, x, 0, -halfDepth + .15); box(width * .8, 2.6, .5, unseen, x, 1.3, -halfDepth + .15);
   }
   // Scale corner: the stand that holds the core, and the scale on its table.
@@ -140,8 +140,6 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
   box(railTo - railFrom, .1, .12, brass, (railFrom + railTo) / 2, railY, railZ, false);
   for (const x of [railFrom, (railFrom + railTo) / 2, railTo]) box(.1, .5, .1, dark, x, railY + .25, railZ, false);
   const trolley = box(.5, .2, .3, dark, 0, 0, 0, false), cable = box(.05, 1, .05, dark, 0, 0, 0, false);
-  // A low sill to hop over.
-  box(.45, .28, halfDepth * 2, paint('#a98a52'), sillX, .14, 0); box(.2, .02, halfDepth * 2, paint('#e8cf8f'), sillX, .285, 0, false);
   // The gate: a wall with one doorway. The near half is a low fence so the doorway stays in view, but nobody walks through it.
   const wallDepth = halfDepth + .4 - doorHalf;
   box(1, 2.1, wallDepth, casing, gateX, 1.05, -(doorHalf + wallDepth / 2)); box(1.08, .1, wallDepth + .04, dark, gateX, 2.15, -(doorHalf + wallDepth / 2), false);
@@ -149,9 +147,15 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
   box(.5, .5, wallDepth, casing, gateX, .25, doorHalf + wallDepth / 2); box(.58, .06, wallDepth + .04, dark, gateX, .53, doorHalf + wallDepth / 2, false);
   box(.5, 6, wallDepth, unseen, gateX, 3, doorHalf + wallDepth / 2);
   for (const side of [-1, 1]) box(.3, .34, .3, brass, gateX + .62, .17, side * (doorHalf - .2), false);
-  // Scattered parts on the near half of the passage: walk round them or hop over.
-  box(.8, .45, 1.5, unseen, pileX, .225, halfDepth - .75);
-  flat(picture.pile, 1.55, pileX, -.04, halfDepth - .6);
+  // Behind the door, a low wall with two doorways. A box stands in each; a pit waits behind it.
+  const fence = (from: number, to: number) => { box(.4, .5, to - from, casing, hallX, .25, (from + to) / 2); box(.48, .06, to - from + .04, dark, hallX, .53, (from + to) / 2, false); box(.4, 6, to - from, unseen, hallX, 3, (from + to) / 2); };
+  fence(-halfDepth - .4, laneZ.back - hallDoor); fence(laneZ.back + hallDoor, laneZ.front - hallDoor); fence(laneZ.front + hallDoor, halfDepth + .4);
+  const pitX = hallBoxX(1), pitMaterial = {} as Record<HallLane, THREE.MeshBasicMaterial>;
+  for (const lane of hallLanes) {
+    const geometry = new THREE.PlaneGeometry(boxHalf * 2 + .1, hallDoor * 2); geometries.push(geometry);
+    const material = new THREE.MeshBasicMaterial({ map: picture.pit }); materials.push(material); pitMaterial[lane] = material;
+    const pit = new THREE.Mesh(geometry, material); pit.rotation.x = -Math.PI / 2; pit.position.set(pitX, .012, laneZ[lane]); scene.add(pit);
+  }
   // Ramps and the raised deck, at the same places and heights as the bench (coreRoutes).
   box(3.8, 1.3, 4.5, casing, 3.4, .65, 0); box(3.84, .04, 4.54, paint('#5f8683'), 3.4, 1.285, 0, false); box(3.9, .08, .08, brass, 3.4, 1.26, 2.27, false);
   box(.08, 2.6, 1.24, unseen, 1.46, 1.3, 0); // the deck is reached by a ramp, not by hopping up its wall
@@ -195,10 +199,13 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
   };
   const crate = prop(picture.crate, 1.6), crateShadow = shadow(1.4);
   const core = prop(picture.core, 1.05), coreShadow = shadow(.9);
-  const explorer = new Figure(stripMap, 1.8, 'idle'), corgi = new Figure({ corgi: stripMap.corgi }, .95, 'corgi'), bot = new Figure({ bot: stripMap.bot }, 1.3, 'bot');
-  const explorerShadow = shadow(.75), corgiShadow = shadow(.55), botShadow = shadow(.8);
-  scene.add(explorer.sprite, corgi.sprite, bot.sprite);
-  for (const figure of [explorer, corgi, bot]) materials.push(figure.sprite.material);
+  // The two boxes behind the door are the same picture: only pushing tells which one is heavy.
+  const boxes = { back: { picture: prop(picture.crate, 1.45), shadow: shadow(1.25) }, front: { picture: prop(picture.crate, 1.45), shadow: shadow(1.25) } };
+  const sinkAt: Record<HallLane, number> = { back: 0, front: 0 };
+  const explorer = new Figure(stripMap, 1.8, 'idle'), corgi = new Figure({ corgi: stripMap.corgi }, .95, 'corgi');
+  const explorerShadow = shadow(.75), corgiShadow = shadow(.55);
+  scene.add(explorer.sprite, corgi.sprite);
+  for (const figure of [explorer, corgi]) materials.push(figure.sprite.material);
 
   const camera = new THREE.PerspectiveCamera(34, 1, .1, 90), look = new THREE.Vector3(startAt.x + 1.4, 1, 0);
   const body = new Capsule(new THREE.Vector3(), new THREE.Vector3(), RADIUS), velocity = new THREE.Vector3();
@@ -209,13 +216,12 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
   function floorUnder(x: number, y: number, z: number) { ground.set(new THREE.Vector3(x, y + .6, z), down); ground.far = 6; return ground.intersectObject(solid, true)[0]?.point.y ?? 0; }
 
   let disposed = false, paused = false, raf = 0, last = 0;
-  let view: WalkView = { phase: 0, loaded: false, route: 'short', progress: 0, delivered: false };
-  let inputX = 0, inputZ = 0, jumpAt = -1, onFloor = true, airTime = 0, facing = 1, held: WalkHold = null;
-  let reaction = '', reactionUntil = 0, bumpUntil = 0, clock = 0;
+  let view: WalkView = { phase: 0, loaded: false, route: 'short', progress: 0, delivered: false, hall: closedHall() };
+  let inputX = 0, inputZ = 0, onFloor = true, airTime = 0, facing = 1, held: WalkHold = null, boxLane: HallLane = 'back';
+  let reaction = '', reactionUntil = 0, clock = 0;
   let rail: { started: number; from: THREE.Vector3 } | null = null, inspecting = false, docking: { started: number; from: THREE.Vector3; resolve(value: boolean): void } | null = null, docked = false;
-  let model: THREE.Object3D | null = null, modelLoading = false;
+  let model: THREE.Object3D | null = null, modelLoading = false, synced = false;
   const corgiSpot = new THREE.Vector3(startAt.x - .9, 0, startAt.z + .4), corePosition = new THREE.Vector3();
-  const botHome = { x: pileX - .1, z: -1.15, reach: 1.05 };
 
   function corePoint(now: number) {
     if (docking || docked) {
@@ -249,9 +255,9 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     body.translate(new THREE.Vector3(dx / distance * (RADIUS - distance), 0, dz / distance * (RADIUS - distance)));
   }
 
-  function walk(dt: number, now: number) {
+  function walk(dt: number) {
     if (held) {
-      const spot = held === 'pull' ? crateHoldSpot(view.progress) : coreHoldSpot(view.route, view.progress);
+      const spot = held === 'pull' ? crateHoldSpot(view.progress) : held === 'box' ? hallHoldSpot(boxLane, view.hall[boxLane]) : coreHoldSpot(view.route, view.progress);
       place(spot); onFloor = true; airTime = 0; facing = 1; return;
     }
     const free = !inspecting && !docking;
@@ -259,7 +265,6 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     const grounded = airTime < .1, push = dt * (grounded ? ACCEL : ACCEL * .3);
     const diagonal = inputX && inputZ ? Math.SQRT1_2 : 1;
     if (free) { velocity.x += inputX * push * diagonal; velocity.z += inputZ * push * diagonal; if (inputX) facing = inputX; }
-    if (free && grounded && now - jumpAt < 160) { velocity.y = JUMP; onFloor = false; airTime = .1; jumpAt = -1; events.jumped?.(); }
     let damping = Math.exp(-DAMPING * dt) - 1;
     if (!onFloor) velocity.y -= GRAVITY * dt;
     if (!grounded) damping *= .1;
@@ -276,6 +281,8 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     if (view.phase < 2 && at.y < 1.5) pushOut(crateX(view.progress), 0, .7, .7);
     else if (view.phase === 2 && at.y < 1.5) pushOut(crateX(1), 0, .7, .7);
     if (view.phase === 2 && !rail && !docked && Math.abs(at.y - corePosition.y) < .9) pushOut(corePosition.x, corePosition.z, .34, .34);
+    // A box that is not in its pit blocks its doorway, and its open pit cannot be walked over either.
+    if (at.y < 1.5) for (const lane of hallLanes) if (view.hall.cleared !== lane) { pushOut(hallBoxX(view.hall[lane]), laneZ[lane], boxHalf, hallDoor); pushOut(pitX, laneZ[lane], boxHalf, hallDoor); }
     // A closed gate is never passed, even by a lucky hop.
     if (view.phase < 2 && body.start.x > gateX - .5) body.translate(new THREE.Vector3(gateX - .5 - body.start.x, 0, 0));
     if (!Number.isFinite(body.start.x + body.start.y + body.start.z) || body.start.y < -6) { place(walkCheckpoint(Number.isFinite(body.start.x) ? body.start.x : minX, view.phase === 2)); onFloor = true; airTime = 0; events.returned(); }
@@ -284,10 +291,9 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
   function draw(now: number, dt: number) {
     corePoint(now);
     const at = feet(), speed = Math.hypot(velocity.x, velocity.z);
-    const name = held ?? (now < reactionUntil ? reaction : airTime > .12 ? 'jump' : speed > .5 ? 'walk' : 'idle');
+    const name = held === 'box' ? 'push' : held ?? (now < reactionUntil ? reaction : speed > .5 ? 'walk' : 'idle');
     explorer.show(name === 'flinch' ? 'idle' : name, facing, dt);
     explorer.stand(at.x, at.y, at.z);
-    explorer.sprite.material.color.set(now < bumpUntil && Math.floor(now / 90) % 2 ? '#ffb0a0' : '#ffffff');
     const floor = airTime > .12 ? floorUnder(at.x, at.y, at.z) : at.y;
     explorerShadow.position.set(at.x, floor + .02, at.z); explorerShadow.scale.setScalar(.75 * Math.max(.45, 1 - (at.y - floor) * .35));
     // The corgi trots a step behind.
@@ -296,12 +302,14 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     corgiSpot.y += (floorUnder(corgiSpot.x, Math.max(at.y, corgiSpot.y), corgiSpot.z) - corgiSpot.y) * Math.min(1, dt * 12);
     corgi.show('corgi', behind.x >= corgiSpot.x ? 1 : -1, gap > .2 ? dt : 0);
     corgi.stand(corgiSpot.x, corgiSpot.y, corgiSpot.z); corgiShadow.position.set(corgiSpot.x, corgiSpot.y + .02, corgiSpot.z);
-    // The wheel-lock bot only paces across the passage.
-    const sweep = Math.sin(clock * .9), botZ = botHome.z + sweep * botHome.reach;
-    bot.show('bot', Math.cos(clock * .9) >= 0 ? 1 : -1, dt);
-    bot.stand(botHome.x, 0, botZ); botShadow.position.set(botHome.x, .02, botZ);
-    if (view.phase === 2 && !held && now > bumpUntil && at.y < .8 && Math.hypot(at.x - botHome.x, at.z - botZ) < .75) {
-      bumpUntil = now + 1100; velocity.x += (at.x >= botHome.x ? 1 : -1) * 4.5; reaction = 'flinch'; reactionUntil = now + 500; events.bump();
+    // A box that reached its pit drops in, and the pit shows it filled.
+    for (const lane of hallLanes) {
+      const { picture: boxPicture, shadow: boxShadow } = boxes[lane], x = hallBoxX(view.hall[lane]);
+      const sunk = view.hall.cleared === lane ? Math.min(1, (now - sinkAt[lane]) / 450) : 0;
+      boxPicture.visible = sunk < 1; boxShadow.visible = !sunk;
+      boxPicture.position.set(x, -.06 - sunk * sunk * 1.7, laneZ[lane] + .3); boxShadow.position.set(x, .02, laneZ[lane]);
+      const map = sunk >= 1 ? picture.pitFull : picture.pit;
+      if (pitMaterial[lane].map !== map) { pitMaterial[lane].map = map; pitMaterial[lane].needsUpdate = true; }
     }
     const cx = view.phase === 2 ? crateX(1) : crateX(view.progress);
     crate.position.set(cx, -.06, .35); crateShadow.position.set(cx, .02, 0);
@@ -332,6 +340,7 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
       spot: at, stepping: name === 'walk', scale: screen(scaleSpot.x - .17, .93, scaleSpot.z + .06),
       long: screen(coreRoutes.long.start.x + 3.6, 2.95, coreRoutes.long.start.z), short: screen(coreRoutes.short.start.x + 1.7, 2.95, coreRoutes.short.start.z),
       core: screen(corePosition.x, corePosition.y + .55, corePosition.z),
+      box: screen(hallBoxX(view.hall[boxLane]) - .45, .75, laneZ[boxLane] + .3),
     });
   }
 
@@ -339,7 +348,7 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
     if (disposed || paused) return;
     const elapsed = Math.min(.05, last ? (now - last) / 1000 : 0); last = now; clock += elapsed;
     // Five small steps a frame, so a slow tablet never drops the explorer through the floor.
-    for (let i = 0; i < 5; i++) walk(elapsed / 5, now);
+    for (let i = 0; i < 5; i++) walk(elapsed / 5);
     draw(now, elapsed);
     raf = requestAnimationFrame(tick);
   }
@@ -369,11 +378,12 @@ export async function createWalkStage(host: HTMLElement, signal: AbortSignal, st
       if (disposed) return;
       if (view.phase === 1 && next.phase === 2) rail = { started: performance.now(), from: corePosition.clone() };
       if (!next.delivered) docked = false;
-      view = next; if (paused) draw(performance.now(), 0);
+      // A lane opened just now drops its box with a short fall; one already open when the stage starts is shown filled.
+      for (const lane of hallLanes) if (next.hall.cleared === lane && view.hall.cleared !== lane) sinkAt[lane] = synced ? performance.now() : -Infinity;
+      synced = true; view = next; if (paused) draw(performance.now(), 0);
     },
     move(x, z) { inputX = Math.sign(x); inputZ = Math.sign(z); },
-    jump() { jumpAt = performance.now(); },
-    hold(kind) { if (held && !kind) velocity.set(0, 0, 0); held = kind; },
+    hold(kind, lane) { if (held && !kind) velocity.set(0, 0, 0); held = kind; if (lane) boxLane = lane; },
     react(kind) { reaction = kind; reactionUntil = performance.now() + (kind === 'cheer' ? 1600 : 500); },
     setPaused(next) { if (paused === next || disposed) return; paused = next; inputX = inputZ = 0; if (!paused) { last = 0; raf = requestAnimationFrame(tick); } else cancelAnimationFrame(raf); },
     inspect(on) { inspecting = on; if (on) void showModel(); else if (model) model.visible = false; if (model && on) model.rotation.y = 0; },

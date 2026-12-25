@@ -92,6 +92,8 @@
 #app .core-studio .rescue-controls button, #app .core-studio .rescue-step-button { min-height:48px; padding:10px 16px; font-size:16px; border:1px solid #63818580; border-radius:12px; color:#dfeade; background:#1b3942; box-shadow:0 4px 0 #0a1b21; }
 #app .core-studio .rescue-controls button:not(:disabled):hover, #app .core-studio .rescue-step-button:not(:disabled):hover { filter:brightness(1.1); }
 #app .core-studio .rescue-controls button:not(:disabled):active, #app .core-studio .rescue-step-button:not(:disabled):active { transform:translateY(3px); box-shadow:0 1px 0 #0a1b21; }
+/* 밀기·당기기와 위·아래 상자는 똑같은 크기로: 모양으로 답을 알려 주지 않는다 */
+#app .core-studio .rescue-controls :is([data-rescue="push"], [data-rescue="pull"], [data-hall]) { min-width:7.2em; font-size:18px; }
 #app .core-studio .rescue-controls button:focus-visible, #app .core-studio .rescue-step-button:focus-visible { outline:3px solid #ffc247; outline-offset:3px; }
 #app .core-studio .rescue-controls button:disabled, #app .core-studio .rescue-step-button:disabled { opacity:.55; box-shadow:none; }
 #app .core-studio .rescue-controls button[aria-pressed='true'] { border-color:#7bbd9e; background:#305549; color:#eff2df; }
