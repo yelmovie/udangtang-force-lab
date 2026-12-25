@@ -491,6 +491,8 @@
 .cargo-turn{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.cargo-turn[hidden]{display:none}
 .cargo-turn>strong{font-size:18px;color:#5a2f06;word-break:keep-all}
 .cargo-turn .segmented button{min-height:56px;padding:8px 14px;font-size:var(--text-button)}
-.cargo-turn [data-turn-look]{min-height:52px;font-size:18px}
+.cargo-turn [data-turn-look]{min-height:52px;font-size:18px;animation:cargo-force-glow 1.2s ease-in-out 2}
+#app .cargo-turn button[data-turn-look]{background:#fff1c9;box-shadow:0 0 0 4px #ffb547}
 .cargo-turn [data-turn]:disabled{opacity:.55}
 .cargo-look-stop .cargo-object,.cargo-look-stop .cargo-target-zone{outline:4px solid #ffb547;outline-offset:4px;border-radius:10px}
+@media (prefers-reduced-motion:reduce){.cargo-turn [data-turn-look]{animation:none}}
