@@ -18,3 +18,12 @@ test('map attack answers on pointerdown so it works while the other hand holds a
   assert.match(code, /attack\.addEventListener\('pointerdown',event=>\{[\s\S]*?attackTapped = true; tryAttack\(\);/, 'pointerdown attacks');
   assert.match(code, /if \(attackTapped && event\.detail > 0\) \{ attackTapped = false; return; \} tryAttack\(\);/, 'the trailing tap click is swallowed, keyboard (detail 0) still attacks');
 });
+
+test('a palm drag that slides the map keeps 「공격」 working; the hand button pan does not (2026-12-26)', () => {
+  const camera = readFileSync(new URL('../src/screens/villageCamera.ts', import.meta.url), 'utf8');
+  const fight = readFileSync(new URL('../src/screens/villageEncounter.ts', import.meta.url), 'utf8');
+  assert.match(camera, /if\(!v\.panView\)\{setPan\(true\);v\.panByDrag=true;\}/, 'a one-finger drag marks its pan');
+  assert.match(camera, /v\.panView = on \? \{ \.\.\.v\.camera \} : null; v\.panByDrag = false;/, 'any other pan toggle clears the mark');
+  assert.match(fight, /const panned = \(\) => !!v\.panView && !v\.panByDrag;/, 'only a marked pan still allows attacking');
+  assert.match(fight, /if \(v\.panView\) v\.resumeFollow\(\);/, 'attacking returns the camera to the student');
+});

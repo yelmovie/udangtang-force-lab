@@ -38,7 +38,7 @@ export function createVillageCamera(v: VillageScene) {
   }
   function setPan(on: boolean) {
     if (on === !!v.panView) return;
-    v.panView = on ? { ...v.camera } : null; panDrag = null;
+    v.panView = on ? { ...v.camera } : null; v.panByDrag = false; panDrag = null;
     shell.classList.toggle('is-panning', on);
     panButton.setAttribute('aria-pressed', String(on));
     panButton.setAttribute('aria-label', on ? '지도 끌기 끝' : '지도 끌어 보기');
@@ -97,7 +97,8 @@ export function createVillageCamera(v: VillageScene) {
       const drag=panDrag;if(!drag||drag.id!==event.pointerId)return;
       const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
       if(!drag.moved&&Math.hypot(dx,dy)<8)return;
-      if(!drag.moved){if(!v.panView)setPan(true);panDrag=drag;drag.moved=true;shell.classList.add('is-pan-dragging');}
+      // A drag-started pan (often a resting palm) keeps 「공격」; the hand button's pan does not.
+      if(!drag.moved){if(!v.panView){setPan(true);v.panByDrag=true;}panDrag=drag;drag.moved=true;shell.classList.add('is-pan-dragging');}
       v.panView={x:drag.from.x+dx,y:drag.from.y+dy};follow();
       v.panView={...v.camera};
     },{signal});

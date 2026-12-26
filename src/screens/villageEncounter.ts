@@ -83,7 +83,7 @@ export function createVillageEncounters(v: VillageScene) {
     const wasFocused = document.activeElement === attack;
     const isPaused = v.paused();
     attack.hidden = !(v.syncAttackDock() && !isPaused);
-    const target = !v.panView && !v.overview && !isPaused ? nearbyEnemy : undefined;
+    const target = !panned() && !v.overview && !isPaused ? nearbyEnemy : undefined;
     const locked = !target || now - v.lastHitAt < 290;
     const label = target ? `공격 · ${3-hitCount(target)}번 남음`
       : fading ? '공격 · 물리쳤어요!' : '공격 · 가까이 가요';
@@ -103,7 +103,7 @@ export function createVillageEncounters(v: VillageScene) {
     }
     encounterPips.hidden=false;
     const hudEnemy = nearbyEnemy ?? (fading ? attackTarget : undefined);
-    const hidden = !hudEnemy || !!v.panView || v.overview || v.paused();
+    const hidden = !hudEnemy || panned() || v.overview || v.paused();
     encounterHud.hidden = hidden;
     if (!hudEnemy || hidden) return;
     if (hudEnemy !== previous && hudEnemy === nearbyEnemy) {
@@ -133,8 +133,11 @@ export function createVillageEncounters(v: VillageScene) {
     if (hurtStudent) { nearStudent.clampUntil = now + 220; nearStudent.facing = facingToward(nearStudent, actor, nearStudent.facing); }
     context.cue('hurt');
   }
+  /** Pan mode from the hand button or a pinch; a one-finger drag's pan still lets the student attack. */
+  const panned = () => !!v.panView && !v.panByDrag;
   function hitEnemy() {
-    if (!v.map || v.paused() || v.panView || v.overview) return;
+    if (!v.map || v.paused() || panned() || v.overview) return;
+    if (v.panView) v.resumeFollow();
     const now = performance.now();
     updateEncounters(now);
     const enemy = v.nearbyEnemy;

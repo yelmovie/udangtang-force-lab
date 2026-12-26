@@ -33,7 +33,7 @@ export interface VillageScene {
   last: number; walkingTime: number; dogTime: number; revealTime: number; arrivalShown: boolean;
   nearestBuilding: Building | undefined; nearestNpc: Npc | undefined; nearestClient: RequestStage | undefined; nearBoard: boolean;
   // Camera.
-  camera: Point; panView: Point | null; overview: boolean; frameWidth: number; frameHeight: number;
+  camera: Point; panView: Point | null; panByDrag: boolean; overview: boolean; frameWidth: number; frameHeight: number;
   // Villains.
   encounters: Encounter[]; nearbyEnemy: Encounter | undefined; attackTarget: Encounter | undefined; encounterClock: number;
   lastHitAt: number; studentHurt: number; dogHurt: number; studentAttackFacing: Facing; studentHurtFacing: Facing; dogHurtFacing: Facing;

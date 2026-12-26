@@ -98,7 +98,7 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
     path: [], trail: [], destination: null, guided: undefined, entering: false,
     last: 0, walkingTime: 0, dogTime: 0, revealTime: 0, arrivalShown: !arriving.length,
     nearestBuilding: undefined, nearestNpc: undefined, nearestClient: undefined, nearBoard: false,
-    camera: { x: 0, y: 0 }, panView: null, overview: false, frameWidth: 1, frameHeight: 1,
+    camera: { x: 0, y: 0 }, panView: null, panByDrag: false, overview: false, frameWidth: 1, frameHeight: 1,
     encounters: [], nearbyEnemy: undefined, attackTarget: undefined, encounterClock: 0,
     lastHitAt: -Infinity, studentHurt: -Infinity, dogHurt: -Infinity, studentAttackFacing: 1, studentHurtFacing: 1, dogHurtFacing: 1,
     finaleAt: 0, focusBeforeAttack: null,
