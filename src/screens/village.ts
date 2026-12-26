@@ -311,10 +311,16 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
     release:()=>{pads.delete(-1);syncPadFeedback();},
     tap:direction=>{const d=vectors[direction];v.goTo({x:v.actor.x+d.x*32,y:v.actor.y+d.y*32});}
   });
-  attack.addEventListener('pointerdown',()=>{
+  // Attack answers on pointerdown: with a finger already on the arrow pad a second finger makes no click (like the core room's walk buttons).
+  // The click a tap makes afterwards is swallowed; a keyboard press or screen reader (detail 0) still goes through.
+  let attackTapped = false;
+  const tryAttack = () => { if (attack.getAttribute('aria-disabled') !== 'true') fight.hitEnemy(); };
+  attack.addEventListener('pointerdown',event=>{
     v.focusBeforeAttack = document.activeElement instanceof HTMLElement && document.activeElement !== attack ? document.activeElement : null;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    attackTapped = true; tryAttack();
   },{signal:events.signal});
-  attack.addEventListener('click', () => { if (attack.getAttribute('aria-disabled') !== 'true') fight.hitEnemy(); }, {signal:events.signal});
+  attack.addEventListener('click', event => { if (attackTapped && event.detail > 0) { attackTapped = false; return; } tryAttack(); }, {signal:events.signal});
   action.addEventListener('click',acts.primary,{signal:events.signal});results.addEventListener('click',()=>context.navigate('complete'),{signal:events.signal});
   root.querySelector('#village-board-close')!.addEventListener('click',acts.closeBoard,{signal:events.signal});
   board.addEventListener('cancel',event=>{event.preventDefault();acts.closeBoard();},{signal:events.signal});

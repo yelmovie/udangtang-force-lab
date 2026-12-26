@@ -669,7 +669,8 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   },{signal:events.signal});
   root.addEventListener('pointermove',event=>{
     if(!drag||drag.pointer!==event.pointerId)return;
-    drag.moved ||= Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>7;
+    // A child's tap slides up to 14px; only a longer move is a drag.
+    drag.moved ||= Math.hypot(event.clientX-drag.x,event.clientY-drag.y)>14;
     if(!drag.moved)return;
     if(!drag.ghost){drag.ghost=document.createElement('div');drag.ghost.className='instrument-drag-ghost scale-drag-ghost';drag.ghost.innerHTML=partArt(drag.id);document.body.append(drag.ghost);}
     drag.ghost.style.left=`${event.clientX}px`;drag.ghost.style.top=`${event.clientY}px`;
@@ -680,9 +681,10 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   root.addEventListener('pointerup',event=>{
     if(!drag||drag.pointer!==event.pointerId)return;
     const current=drag;const over=document.elementFromPoint(event.clientX,event.clientY);
-    if(current.moved)suppressClickUntil=performance.now()+350;
     endDrag();
-    if(!current.moved)return;
+    // A short press is the card's tap even when the finger slid and the browser makes no click; the click that may follow is swallowed.
+    if(!current.moved){ current.source.click(); suppressClickUntil=performance.now()+350; return; }
+    suppressClickUntil=performance.now()+350;
     if(current.fromBasket&&over?.closest('#scale-shelf'))removePart(current.id);
     else if(!current.fromBasket&&over?.closest('#scale-basket, .scale-body, .instrument-stage'))addPart(current.id);
   },{signal:events.signal});

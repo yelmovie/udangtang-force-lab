@@ -481,7 +481,8 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
   root.addEventListener('pointermove',event=>{
     if(!drag || drag.pointer!==event.pointerId) return;
     const dx=event.clientX-drag.startX;
-    drag.moved ||= Math.hypot(dx,event.clientY-drag.startY)>7;
+    // A child's tap slides up to 14px; only a longer move is a drag.
+    drag.moved ||= Math.hypot(dx,event.clientY-drag.startY)>14;
     if(drag.pin) { pin.style.setProperty('--pin-x',`${Math.max(0,Math.min(95,dx))}px`); return; }
     if(!drag.moved) return;
     if(!drag.ghost) { drag.ghost=document.createElement('div'); drag.ghost.className='instrument-drag-ghost balance-drag-ghost'; drag.ghost.innerHTML=itemArt(drag.id!); document.body.append(drag.ghost); }
@@ -493,8 +494,10 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
     if(!drag || drag.pointer!==event.pointerId) return;
     const current=drag; const dx=event.clientX-current.startX;
     const target=dropPan(event.clientX,event.clientY);
-    if(current.moved) suppressClickUntil=performance.now()+350;
     endDrag();
+    // A short press is the card's tap even when the finger slid and the browser makes no click; the click that may follow is swallowed.
+    if(!current.moved) { current.source.click(); suppressClickUntil=performance.now()+350; return; }
+    suppressClickUntil=performance.now()+350;
     if(current.pin && dx>=62) void release(Math.min(95,dx));
     else if(!current.pin && current.moved && target?.dataset.pan) place(current.id!,target.dataset.pan as 'left'|'right');
     else if(!current.pin && current.moved) { feedback=`${level === 1 ? '물체' : '상자'}를 수평대의 왼쪽이나 오른쪽 받침에 놓아 봐요. ${level === 1 ? '물체' : '상자'}를 누른 다음 받침을 눌러도 돼요.`; update(); }
