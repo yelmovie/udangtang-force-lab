@@ -56,3 +56,10 @@
   /* The core top bar is 85px tall here; start the stage head below it instead of under it. */
   #app .experiment-screen.core-studio { padding-top: 92px; }
 }
+
+/* 2026-12-27: a resting palm that drifts must not start a page pan, which cuts off every other finger on the screen.
+   The page scrolls only in portrait and short windows (style.css, adventure.css), and an activity always fits its screen box;
+   lists with their own scroll still pan. */
+@media (min-width: 761px) and (min-height: 601px) and (orientation: landscape) {
+  body, #app > .screen:has(.experiment-screen) { touch-action: pinch-zoom; }
+}
