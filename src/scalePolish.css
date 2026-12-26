@@ -65,10 +65,14 @@
 /* --u sizes the whole spring scale (dial, ticks, pointer, shift) from the lab's free height, so it fills the lab without clipping. */
 .scale-screen .spring-stage { --u:clamp(.9px, min((100cqh - 80px) / 450, (100cqw - 520px) / 300), 1.7px); display:grid; grid-template-columns:calc(240 * var(--u)) minmax(0,600px); gap:16px 28px; flex:1 1 auto; align-items:center; justify-content:center; }
 .scale-screen .spring-view { position:relative; display:flex; justify-content:center; perspective:1600px; padding-left:calc(44 * var(--u)); }
-.scale-screen .spring-eye-marker { position:absolute; left:0; top:50%; width:calc(46 * var(--u)); transform:translateY(-50%); transition:top .3s; }
-.scale-screen .spring-eye-marker img { display:block; width:100%; height:auto; filter:drop-shadow(0 2px 2px #0003); }
-.scale-screen .spring-eye-marker[data-eye="above"] { top:16%; }
-.scale-screen .spring-eye-marker[data-eye="below"] { top:84%; }
+/* The eye follows the needle (66u padding + 26u + 2u per gram): level with it from the front, 60u above or below otherwise,
+   turned toward the needle tip (129u to the right, so atan(60/129) ≈ 25°). The short arrow stops before the frame so it marks no tick. */
+.scale-screen .spring-eye-marker { --dy:0; --tilt:0deg; position:absolute; left:0; top:calc((92 + var(--g,0) * 2 + var(--dy)) * var(--u)); width:calc(46 * var(--u)); transform:translateY(-50%) rotate(var(--tilt)); transition:top .3s, transform .3s; }
+.scale-screen .spring-eye-marker img { position:relative; display:block; width:100%; height:auto; filter:drop-shadow(0 2px 2px #0003); }
+.scale-screen .spring-eye-marker::after { content:''; position:absolute; left:96%; top:50%; width:calc(18 * var(--u)); border-top:max(2px, calc(2 * var(--u))) dashed #6b4a2b; transform:translateY(-50%); }
+.scale-screen .spring-eye-marker::before { content:''; position:absolute; left:calc(96% + 18 * var(--u)); top:50%; border:calc(4.5 * var(--u)) solid transparent; border-left:calc(7 * var(--u)) solid #6b4a2b; border-right:0; transform:translateY(-50%); }
+.scale-screen .spring-eye-marker[data-eye="above"] { --dy:-60; --tilt:25deg; }
+.scale-screen .spring-eye-marker[data-eye="below"] { --dy:60; --tilt:-25deg; }
 .scale-screen .spring-scale { position:relative; width:calc(127 * var(--u)); padding-top:calc(66 * var(--u)); display:flex; flex-direction:column; align-items:center; transition:transform .3s; }
 /* Painted body (spring-scale.webp, 700×2116 source): face panel at 8.3% / 17.2%, 83.3% × 68.4% → 10.5u, 66u, 105.8u × 262u. */
 .scale-screen .spring-body { position:absolute; left:0; top:0; width:100%; height:calc(383 * var(--u)); pointer-events:none; user-select:none; }
@@ -76,10 +80,12 @@
 .scale-screen .spring-scale[data-eye="below"] { transform:rotateX(14deg); }
 .scale-screen .spring-dial { position:relative; width:calc(106 * var(--u)); height:calc(262 * var(--u)); overflow:hidden; border-radius:calc(10 * var(--u)); }
 .scale-screen .spring-marks { position:absolute; inset:0; translate:0 calc(var(--shift,0) * var(--u)); transition:translate .3s; }
-.scale-screen .spring-marks span, .scale-screen .spring-marks i { position:absolute; left:0; top:calc((26 + var(--g) * 2) * var(--u)); height:0; border-top:2px solid #1f4d47; }
-.scale-screen .spring-marks span { width:calc(26 * var(--u)); }
-.scale-screen .spring-marks i { width:calc(16 * var(--u)); border-top-width:1px; opacity:.7; }
-.scale-screen .spring-marks b { position:absolute; left:calc(26 * var(--u)); top:calc(-10 * var(--u)); width:calc(36 * var(--u)); text-align:right; white-space:nowrap; line-height:calc(20 * var(--u)); font-size:max(18px, calc(17 * var(--u))); font-weight:900; color:#164b4e; }
+/* Ticks end at 62u, beside the needle tip at 63u, with the numbers on their left, so the needle points straight at its tick. */
+.scale-screen .spring-marks span, .scale-screen .spring-marks i { position:absolute; right:calc(44 * var(--u)); top:calc((26 + var(--g) * 2) * var(--u)); height:0; border-top:2px solid #1f4d47; }
+.scale-screen .spring-marks span { width:calc(24 * var(--u)); }
+/* Minor ticks (5 g) are where the above/below answers sit, so they stay solid; their shorter length sets them apart. */
+.scale-screen .spring-marks i { width:calc(14 * var(--u)); }
+.scale-screen .spring-marks b { position:absolute; left:calc(-38 * var(--u)); top:calc(-10 * var(--u)); width:calc(36 * var(--u)); text-align:right; white-space:nowrap; line-height:calc(20 * var(--u)); font-size:max(18px, calc(17 * var(--u))); font-weight:900; color:#164b4e; }
 .scale-screen .spring-pointer { position:absolute; left:calc(72 * var(--u)); right:calc(3 * var(--u)); top:calc((26 + var(--g,0) * 2) * var(--u)); height:0; border-top:calc(3 * var(--u)) solid #c4321f; filter:drop-shadow(0 2px 1px #0003); transition:top .35s; }
 .scale-screen .spring-pointer::after { content:''; position:absolute; left:calc(-9 * var(--u)); top:calc(-7 * var(--u)); border:calc(6 * var(--u)) solid transparent; border-right:calc(10 * var(--u)) solid #c4321f; border-left:0; }
 .scale-screen .spring-hook { display:flex; flex-direction:column; align-items:center; gap:2px; min-height:44px; margin-top:calc(49 * var(--u)); font-size:max(18px, calc(14 * var(--u))); font-weight:800; color:#36574e; transform-origin:top center; }

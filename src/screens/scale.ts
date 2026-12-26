@@ -480,7 +480,9 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   function renderSpring() {
     const reads=state.springReads??[];
     // The pointer sits at the true value; the mark strip shifts with the eye, so a wrong eye level really reads a different number.
-    spring.querySelector<HTMLElement>('#spring-pointer')!.style.setProperty('--g',String(Math.min(110,springObject ? springReading(springObject,'level',springOffset) : springOffset)));
+    const needle=String(Math.min(110,springObject ? springReading(springObject,'level',springOffset) : springOffset));
+    spring.querySelector<HTMLElement>('#spring-pointer')!.style.setProperty('--g',needle);
+    spring.querySelector<HTMLElement>('#spring-eye-marker')!.style.setProperty('--g',needle);
     spring.querySelector<HTMLElement>('#spring-marks')!.style.setProperty('--shift',String(-springParallax[springEye]*pxPerGram)); // CSS multiplies by --u
     spring.querySelector<HTMLElement>('#spring-scale')!.dataset.eye=springEye;
     spring.querySelector<HTMLElement>('#spring-eye-marker')!.dataset.eye=springEye;
@@ -545,7 +547,9 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     if(button.dataset.value&&eyePending) {
       const value=Number(button.dataset.value), label=`「${springEyeLabels[eyePending]} 보기」`;
       const result=valueLock.press(button.dataset.value,{missed:value!==springReading(springObject,eyePending,springOffset)});
-      if(result==='lock') { springFeedback=`${value} g이 아니에요. ${label}를 다시 눌러 바늘을 봐요.`; context.sound(340); renderSpring(); spring.querySelector<HTMLElement>(`[data-look="${eyePending}"]`)!.focus({preventScroll:true}); return; }
+      // Picking the front value from above or below is the usual trap: name it once the front value is read, without naming the answer.
+      const front=eyePending!=='level'&&value===springReading(springObject,'level',springOffset)&&eyeReads().some(r=>r.eye==='level');
+      if(result==='lock') { springFeedback=front ? `${value} g은 정면에서 읽은 값이에요. ${label}를 다시 눌러 바늘 끝 눈금을 찾아요.` : `${value} g이 아니에요. ${label}를 다시 눌러 바늘을 봐요.`; context.sound(340); renderSpring(); spring.querySelector<HTMLElement>(`[data-look="${eyePending}"]`)!.focus({preventScroll:true}); return; }
       if(result==='block') return;
       springEye=eyePending; eyePending=null; readSpring(); return;
     }
