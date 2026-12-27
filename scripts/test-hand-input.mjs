@@ -10,8 +10,18 @@ test('a part or object card still counts as tapped when the finger slides up to 
     const code = source(file);
     assert.match(code, /drag\.moved \|\|= Math\.hypot\([^;]+\)>14;/, `${file}: only a move longer than 14px is a drag`);
     assert.doesNotMatch(code, /drag\.moved \|\|= Math\.hypot\([^;]+\)>7;/, `${file}: the old 7px drag start is gone`);
-    assert.match(code, /if\(!current\.moved\) ?\{ current\.source\.click\(\); suppressClickUntil=performance\.now\(\)\+350; return; \}/, `${file}: a short press fires the card's own click and swallows the browser's`);
+    assert.match(code, /if\(!current\.moved\) ?\{ current\.source\.click\(\);/, `${file}: a short press fires the card's own click`);
+    if (file === 'scale.ts') assert.match(code, /current\.source\.click\(\); suppressClickUntil=performance\.now\(\)\+350; return;/);
   }
+});
+
+test('balance suppresses the trailing click, not a quick tap on the empty pan', () => {
+  const code = source('balance.ts');
+  assert.match(code, /button: current\.moved \? null : current\.source, until: performance\.now\(\) \+ 350/);
+  assert.match(code, /event\.detail > 0 && handledPress && performance\.now\(\) < handledPress\.until/);
+  assert.match(code, /handledPress\.button === null \|\| handledPress\.button === button/);
+  assert.match(code, /'pointerdown',event=>\{[^}]*handledPress = undefined;[^}]*if\(!isPin && !id\) return;/,
+    'a fresh press clears the drag guard before empty pans take the native click path');
 });
 
 test('map attack answers on pointerdown so it works while the other hand holds an arrow (2026-12-26 hand fix)', () => {
@@ -37,7 +47,7 @@ function harness(){
  const fire=(type,e)=>{let stopped=false;const ev={type,isTrusted:true,pointerType:'touch',preventDefault(){},stopImmediatePropagation(){stopped=true;},...e};
   for(const first of [true,false])for(const l of on)if(l.type===type&&l.first===first&&!stopped)l.f(ev);
   if(type==='click'&&!stopped)clicks.push(ev.detail);};
- const button=(more={})=>{const b={isConnected:true,closest:s=>s===':disabled'?(more.disabled?b:null):more.plain?null:b,dispatchEvent:e=>fire('click',{...e,isTrusted:false,timeStamp:0})};return b;};
+ const button=(more={})=>{const b={isConnected:true,matches:()=>false,closest:s=>s===':disabled'?(more.disabled?b:null):more.plain?null:b,dispatchEvent:e=>fire('click',{...e,isTrusted:false,timeStamp:0})};return b;};
  const tap=(target,{id=2,ms=80,path=[],cancel}={})=>{const at={target,pointerId:id,isPrimary:id===1,clientX:0,clientY:0,timeStamp:1000};fire('pointerdown',at);for(const x of path)fire('pointermove',{...at,clientX:x});fire(cancel?'pointercancel':'pointerup',{...at,clientX:path.at(-1)??0,timeStamp:1000+ms});};
  return {fire,clicks,state,button,tap};
 }
@@ -50,4 +60,38 @@ test('a finger tapping beside a resting palm clicks the button exactly once',()=
 test('the first finger, long presses, slides, drags and dead buttons send no extra click',()=>{
  const h=harness();h.tap(h.button(),{id:1});h.tap(h.button(),{ms:1300});h.tap(h.button(),{path:[40]});h.tap(h.button(),{path:[60,2]});h.tap(h.button(),{cancel:true});
  h.tap(h.button({disabled:true}));h.tap(h.button({plain:true}));h.state.carrying=true;h.tap(h.button());assert.deepEqual(h.clicks,[]);
+});
+
+// A finger hits the label inside an answer just before a palm lands on the backdrop.
+function planFirst({ plan=true, palm=true, sameLayer=true, otherButton=false, pointerType='touch',
+                     ms=80, distance=0, cancel=false, removed=false }={}) {
+  const h=harness(), layer={};
+  const answer=h.button();
+  answer.matches=s=>plan && s==='.mission-card [data-plan]';
+  answer.closest=s=>s==='.story-layer'?layer:answer;
+  const label=h.button();
+  label.closest=s=>s===':disabled'?null:answer;
+  const backdrop={closest:s=>s==='.story-layer'?(sameLayer?layer:{}):null};
+  const first={pointerId:1,isPrimary:true,pointerType,target:label,clientX:30,clientY:40,timeStamp:1000};
+  h.fire('pointerdown',first);
+  if(palm)h.fire('pointerdown',{...first,pointerId:2,isPrimary:false,pointerType:'touch',
+    target:otherButton?h.button():backdrop,timeStamp:1025});
+  if(distance)h.fire('pointermove',{...first,clientX:30+distance,timeStamp:1040});
+  label.isConnected=!removed;
+  h.fire(cancel?'pointercancel':'pointerup',{...first,timeStamp:1000+ms});
+  return h;
+}
+test('a prediction tapped just before the palm lands fires once, even with a trailing click',()=>{
+  const h=planFirst({distance:14});
+  assert.deepEqual(h.clicks,[1]);
+  h.fire('click',{detail:1,timeStamp:1100});
+  assert.deepEqual(h.clicks,[1]);
+  h.fire('click',{detail:0,timeStamp:1110});
+  assert.deepEqual(h.clicks,[1,0]);
+});
+test('primary prediction fallback needs a second contact on the same background and a valid tap',()=>{
+  for(const option of [{palm:false},{plan:false},{sameLayer:false},{otherButton:true},
+    {pointerType:'mouse'},{pointerType:'pen'},{ms:1001},{distance:15},{cancel:true},{removed:true}]) {
+    assert.deepEqual(planFirst(option).clicks,[],JSON.stringify(option));
+  }
 });

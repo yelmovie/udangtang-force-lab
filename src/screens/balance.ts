@@ -34,7 +34,7 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
   let busy = false;
   let waiting = false;
   let animation: Animation | null = null;
-  let suppressClickUntil = 0;
+  let handledPress: { button: HTMLElement | null; until: number } | undefined;
   // "자동으로 보기" places the pairs and pulls the pin; the prediction and the final pick stay with the student.
   let autoPlaying = false;
   let hasPulledManually = false;
@@ -381,9 +381,11 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
     animation.cancel(); animation = null;
   }
   root.addEventListener('click', event => {
-    if (busy || (event.detail > 0 && performance.now() < suppressClickUntil)) return;
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
-    if (!button || button.disabled) return;
+    if (busy || !button || button.disabled) return;
+    // Ignore only a tap's duplicate. After a drag the browser can target the drop site instead.
+    if (event.detail > 0 && handledPress && performance.now() < handledPress.until &&
+        (handledPress.button === null || handledPress.button === button)) return;
     if (button.dataset.object) { selectedObject = button.dataset.object; feedback = `${itemName(selectedObject!)} 선택! 놓을 자리를 눌러요. 끌어서 놓아도 돼요.`; update(); }
     if (button.dataset.pan) { if (selectedObject) place(selectedObject,button.dataset.pan as 'left'|'right'); else { feedback=`아래 ${level === 1 ? '물체' : '상자'}를 고른 다음 왼쪽 또는 오른쪽 자리를 눌러요.`; update(); } }
     if (button.dataset.predict) { state.prediction=button.dataset.predict as BalanceRun['prediction']; visibleOutcome=null; shownRun=null; feedback=`${names[state.prediction]}을 예상했어요. 가운데 잠금핀 고리를 뽑아 확인해요.`; context.commit(); update(); }
@@ -469,6 +471,8 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
   root.addEventListener('dragstart',event=>event.preventDefault(),{signal:events.signal});
   root.addEventListener('pointerdown',event=>{
     if(frozen() || event.button!==0 || drag) return;
+    // Empty pans rely on a native click and return early below. A new press is a new action.
+    handledPress = undefined;
     const source=(event.target as Element).closest<HTMLElement>('[data-object], [data-pan], #balance-test');
     if(!source || (source as HTMLButtonElement).disabled) return;
     const isPin=source===pin;
@@ -496,8 +500,8 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
     const target=dropPan(event.clientX,event.clientY);
     endDrag();
     // A short press is the card's tap even when the finger slid and the browser makes no click; the click that may follow is swallowed.
-    if(!current.moved) { current.source.click(); suppressClickUntil=performance.now()+350; return; }
-    suppressClickUntil=performance.now()+350;
+    handledPress = { button: current.moved ? null : current.source, until: performance.now() + 350 };
+    if(!current.moved) { current.source.click(); return; }
     if(current.pin && dx>=62) void release(Math.min(95,dx));
     else if(!current.pin && current.moved && target?.dataset.pan) place(current.id!,target.dataset.pan as 'left'|'right');
     else if(!current.pin && current.moved) { feedback=`${level === 1 ? '물체' : '상자'}를 수평대의 왼쪽이나 오른쪽 받침에 놓아 봐요. ${level === 1 ? '물체' : '상자'}를 누른 다음 받침을 눌러도 돼요.`; update(); }

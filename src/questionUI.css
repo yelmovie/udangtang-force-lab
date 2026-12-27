@@ -25,6 +25,15 @@
 .mission-card .mission-prediction button { min-height:62px; display:flex; align-items:center; justify-content:center; padding:9px; text-align:center; font-size:18px; border-color:#c4a66d; }
 .mission-card .mission-observe { padding:9px 12px; background:#e7f3ed; border-radius:11px; text-align:center; }
 .mission-card { width:min(100%,720px); padding:22px 24px; }
+/* Keep answer hit areas in place from the first frame of the dialog. */
+.modal-card.mission-card { animation-name: mission-fade; }
+@keyframes mission-fade { from { opacity:0; } to { opacity:1; } }
+@media (min-width:761px) and (min-height:601px) and (orientation:landscape) {
+  /* The web font can wrap a choice to two lines after the dialog has opened. */
+  .mission-card :is(.eyebrow, h2, .question-label) { line-height:1.15; }
+  .mission-card .question-label { display:flex; width:fit-content; margin-inline:auto; }
+  .modal-card.mission-card .mission-answer-grid button { min-height:calc(2.5em + 22px); }
+}
 .mission-card .mission-guide img { width:58px; height:58px; }
 .mission-card > .eyebrow { margin:10px 0 5px; }
 .mission-card > #mission-title { margin:8px 0 12px; }
