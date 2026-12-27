@@ -94,6 +94,18 @@ test('spring scale: zero screw, eye level and saved readings behave as the inqui
   localStorage.setItem(state.SAVE_KEY, JSON.stringify(state.freshSave()));
   assert.equal('springReads' in state.readSave().scale, false, 'old saves gain no spring field');
 });
+test('spring scale final check requires all three zeroed apple readings and resumes the remaining eye levels', () => {
+  const reading = (eye, object = 'orange', zeroed = true) => ({ object, eye, zeroed, offset: zeroed ? 0 : 10, value: scaleModel.springReading(object, eye, zeroed ? 0 : 10) });
+  const above = reading('above'), level = reading('level'), below = reading('below');
+  assert.deepEqual(scaleModel.springCheckRemaining(undefined), ['above', 'level', 'below']);
+  assert.deepEqual(scaleModel.springCheckRemaining([]), ['above', 'level', 'below']);
+  assert.equal(scaleModel.springDone([level]), true, 'one level reading still completes the optional inquiry');
+  assert.deepEqual(scaleModel.springCheckRemaining([level]), ['above', 'below'], 'optional completion does not complete the required three-view check');
+  assert.deepEqual(scaleModel.springCheckRemaining([below, above, above]), ['level'], 'order and duplicate readings do not affect progress');
+  assert.deepEqual(scaleModel.springCheckRemaining([reading('above', 'blue'), reading('level', 'orange', false), below]), ['above', 'level'], 'book and unzeroed readings cannot stand in for required evidence');
+  assert.deepEqual(scaleModel.springCheckRemaining([level, below, above]), [], 'all three zeroed apple readings unlock the required check');
+  assert.deepEqual(scaleModel.springCheckRemaining(scaleModel.retainSpringReads([below, level, above])), [], 'already completed readings remain complete after restoring a saved record');
+});
 test('basic workshop needs direct lift, two fulcrum positions (one easier) and both ramp lengths; findings stay optional', () => {
   const basic={...state.freshSave().workshop,direct:true,trials:workshop.retainWorkshopRuns([{tool:'lever',setting:0},{tool:'lever',setting:1},{tool:'ramp',setting:0},{tool:'ramp',setting:1}])};
   assert.equal(workshop.canFinishWorkshopExploration(basic),true);

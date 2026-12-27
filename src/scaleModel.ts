@@ -121,6 +121,10 @@ export function recordSpringRead(reads: SpringRead[], read: SpringRead): SpringR
 export function springDone(reads: readonly SpringRead[] | undefined): boolean {
   return !!reads?.some(r => r.eye === 'level' && r.zeroed);
 }
+/** Unlike the optional inquiry, the mission's final check requires all three views of the zeroed apple. */
+export function springCheckRemaining(reads: readonly SpringRead[] | undefined): EyeLevel[] {
+  return (['above', 'level', 'below'] as const).filter(eye => !reads?.some(r => r.object === 'orange' && r.zeroed && r.eye === eye));
+}
 /** A reading from above or below is kept as a comparison, never marked wrong. */
 export function springHint(reads: readonly SpringRead[], read: SpringRead): string {
   const level = reads.find(r => r.object === read.object && r.eye === 'level' && r.zeroed === read.zeroed && r.offset === read.offset);
