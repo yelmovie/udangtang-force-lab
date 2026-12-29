@@ -92,6 +92,17 @@ export function workshopExplorationReady(state: WorkshopState): boolean {
   return steps.direct && steps.lever && steps.ramp;
 }
 
+/** A manual shortcut only changes the selection. The learner must still lift the cargo. */
+export function nextWorkshopTrial(state: WorkshopState): {tool: WorkshopTool | 'direct'; setting: number} | null {
+  if (!state.direct) return { tool: 'direct', setting: 0 };
+  for (const tool of ['lever', 'ramp'] as const) {
+    for (const setting of tool === 'lever' ? [0, 1, 2] : [0, 1]) {
+      if (!state.trials.some(run => run.tool === tool && run.setting === setting)) return { tool, setting };
+    }
+  }
+  return null;
+}
+
 /* Level 2 "force budget": 콩이 can only give up to the 작은 힘 step. Heavier cargo
  * multiplies the same qualitative design forces; nothing here is a real unit. */
 export type WorkshopL2Tool = WorkshopTool | 'direct';

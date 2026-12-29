@@ -99,7 +99,12 @@ export function missionReviewTask(save: SaveData, stage: StageId): LearningTask 
   if (stage === 'scale' && fakeRequestComplete(save.levels?.scale) && scaleComparison(save.scale.runs).length === 2) return null;
   const task = learningTask(save, stage);
   if (!task || stage === 'workshop') return task;
-  const id = { cargo: 'fair', balance: 'swap', scale: 'zero', rescue: 'books' }[stage];
+  // The workshop already used the book cart. In the core, ask for evidence from
+  // the two routes. Keep the original question for a saved answer or retry.
+  const savedCart = stage === 'rescue' && save.learning?.rescue?.signature === JSON.stringify({
+    stage, cards: task.cards, questions: [['books', 'long']],
+  });
+  const id = { cargo: 'fair', balance: 'swap', scale: 'zero', rescue: savedCart ? 'books' : 'evidence' }[stage];
   const previous = task.questions.find(q => q.id === id) ?? task.questions[0];
   const question: LearningQuestion = stage === 'cargo' ? { ...previous,
     prompt: '운동장에서도 상자의 무게만 바꿔 비교하려면, 두 번의 밀기에서 무엇을 같게 해야 할까요?' } : previous;
@@ -118,6 +123,28 @@ export function missionReviewRecord(save: SaveData, task: LearningTask): Learnin
   const oldAnswer = previous && previous.signature === oldTask?.signature && index >= 0 ? previous.answers[index] : undefined;
   const answer = oldAnswer && task.questions[0].choices.some(c => c.id === oldAnswer.chosen) ? oldAnswer : undefined;
   return { signature: task.signature, answers: answer ? [{ ...answer }] : [], completed: answer?.chosen === task.questions[0].correct };
+}
+
+/** The notebook and final review compare the same two ramps. Store the actual
+ * student choice here, never infer it from finishing a delivery or a trial. */
+export function recordRampChoice(save: SaveData, setting: number) {
+  const ramps = save.workshop.trials.filter(run => run.tool === 'ramp');
+  const selected = ramps.find(run => run.setting === setting);
+  if (!selected || ramps.length !== 2) return;
+  const task = missionReviewTask(save, 'workshop');
+  if (!task || task.questions[0]?.id !== 'design') return;
+  const record = missionReviewRecord(save, task);
+  const old = record.answers[0];
+  if (old?.chosen === task.questions[0].correct) return;
+  const chosen = selected.force === Math.min(...ramps.map(r => r.force)) ? 'best' : 'other';
+  record.answers[0] = { first: old?.first ?? chosen, chosen, tries: Math.min(100, (old?.tries ?? 0) + 1) };
+  record.completed = learningRecordComplete(task, record);
+  save.learning ??= {};
+  save.learning.workshop = record;
+}
+
+export function firstPendingQuestion(task: LearningTask, record: LearningRecord) {
+  return record.signature !== task.signature ? 0 : task.questions.findIndex((q, i) => record.answers[i]?.chosen !== q.correct);
 }
 
 export function retainLearningRecords(value: unknown): LearningRecords {

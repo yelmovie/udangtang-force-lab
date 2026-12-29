@@ -440,3 +440,46 @@
 /* 18px floor for what students read on this screen. */
 #app .workshop-screen :is(.workshop-drawer > button, .workshop-handle .handle-label, .design-dock-title small) { font-size:var(--text-caption); }
 #app .workshop-screen .workshop-drawer > button[data-tool] { white-space:nowrap; }
+
+/* The manual path keeps the next action beside the current experiment. */
+#app .workshop-picker[hidden], #app .workshop-design-dock [data-tap-run][hidden],
+#app .workshop-stage:has(.workshop-world.is-flat) .workshop-view { display:none; }
+#app .workshop-picker {
+  position:absolute; z-index:4; left:20%; top:43%; transform:translate(-50%, -50%);
+  display:grid; gap:12px; width:clamp(216px,24vw,310px); padding:16px;
+  background:#fff9e9f5; border:2px solid #b98c53; border-radius:22px;
+  box-shadow:0 6px 0 #81553144, 0 8px 24px #62370b26; text-align:center;
+}
+#app .workshop-picker strong { color:#254d42; font-size:clamp(19px,1.6vw,24px); }
+#app .workshop-picker button {
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:60px;
+  color:#fff; background:#116663; border:2px solid #0b514e; border-radius:14px;
+  box-shadow:0 4px 0 #0b4441; font:inherit; font-weight:900; font-size:clamp(17px,1.5vw,22px);
+}
+#app .workshop-picker svg { flex:none; width:clamp(46px,4vw,66px); padding:3px; background:#fff8dd; border-radius:9px; }
+#app .workshop-picker button:active { transform:translateY(3px); box-shadow:0 1px 0 #0b4441; }
+#app .workshop-picker button:focus-visible { outline:4px solid #ffbd36; outline-offset:3px; }
+#app .workshop-drawer > [data-tool][aria-pressed="true"]:hover { color:#fff; background:#146f6d; }
+#app .workshop-design-dock .is-tried { position:relative; }
+#app .workshop-design-dock .is-tried::after {
+  content:'✓'; position:absolute; top:-8px; right:-6px; padding:2px;
+  width:19px; height:19px; border-radius:50%; line-height:19px;
+  color:white; background:#1b7954; border:2px solid white; font-size:15px;
+}
+#app .workshop-design-dock :is(.workshop-shortcut,#workshop-finish) {
+  margin-left:auto; flex:none; min-height:52px; padding:8px 16px;
+  font-weight:900; font-size:clamp(18px,1.45vw,22px); white-space:nowrap;
+  background:#126966; color:white; border:2px solid #0e5552; box-shadow:0 4px 0 #083d3a;
+}
+@media (max-height:620px) {
+  #app .workshop-picker { padding:9px; gap:6px; }
+  #app .workshop-picker button { min-height:48px; }
+}
+
+/* The delivery result shows this try once. The full history remains under 의뢰 보기. */
+.workshop-record-popup.is-delivery-result :is(.notebook-heading, .workshop-quiz-prompt, .workshop-choice, .workshop-model-note) { display:none; }
+.workshop-record-popup.is-delivery-result .workshop-record-try { margin:12px 0; }
+#app .workshop-record-popup.has-workshop-next .stage-popup-close { display:block; }
+#app .workshop-record-popup:is(.is-delivery-result, .has-workshop-next) .stage-popup-actions .button {
+  font-weight:900; color:white; background:#116964; border:2px solid #0b524d; box-shadow:0 4px 0 #083e3b;
+}

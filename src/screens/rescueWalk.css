@@ -86,3 +86,9 @@
 .walk-box-force { position:absolute; z-index:3; display:block; height:calc(8px + var(--force, 0) * 10px); width:calc(26px + var(--force, 0) * 96px); margin-top:-6px; border-radius:999px 0 0 999px; background:#e0a33a; box-shadow:0 2px 0 #8c6a2e; pointer-events:none; }
 .walk-box-force::after { content:''; position:absolute; right:calc(-10px - var(--force, 0) * 6px); top:50%; border:calc(9px + var(--force, 0) * 5px) solid transparent; border-left:calc(12px + var(--force, 0) * 6px) solid #e0a33a; border-right:0; transform:translateY(-50%); }
 .walk-box-force[hidden] { display:none; }
+
+/* Only one active control for docking, in both the walk and bench layouts. */
+#app .core-studio #rescue-finish:disabled,
+#app .core-studio .walk-actions:has([data-walk-action="dock"]) #rescue-finish,
+#app .core-studio .rescue-bottom:has(#rescue-finish:enabled) #core-handle { display:none; }
+#app .core-studio .walk-actions #rescue-finish { min-height:60px; font-weight:900; }

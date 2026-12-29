@@ -41,7 +41,7 @@ export function openMissionCard(stageId: StageId, host: MissionCardHost) {
     <section class="mission-prediction question-zone" aria-labelledby="mission-question"><span class="question-label">실험 전 처음 생각 (선택)</span><h3 class="question-prompt" id="mission-question">${plan.prompt}</h3><div class="mission-answer-grid" style="--answer-count:${plan.choices.length}">${plan.choices.map((choice,index) => `<button type="button" data-plan="${choice.id}" aria-pressed="${selected === choice.id}"><span class="answer-number" aria-hidden="true">${index+1}</span><span>${choice.label}</span></button>`).join('')}</div></section>
 
     <p class="mission-orientation" role="status">시작하기 전에 태블릿을 가로로 돌려요. 고른 처음 생각은 그대로 있어요.</p>
-    <button class="button button-primary" id="mission-start">실험 시작 →</button>
+    <button class="button button-primary" id="mission-start">${stageId === 'rescue' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '3D 운반 게임 시작' : '실험 시작'} →</button>
   </div>`;
   const start = modal.querySelector<HTMLButtonElement>('#mission-start')!;
   const orientation = matchMedia('(orientation: portrait)');

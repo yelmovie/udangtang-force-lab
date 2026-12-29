@@ -53,7 +53,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   const say = (bench: string, onFoot: string) => walking() ? onFoot : bench;
   root.innerHTML = `<section class="experiment-screen rescue-screen rescue-redesign core-studio">
     <div class="experiment-heading"><div class="core-title"><span class="core-eyebrow">배터리 다시 끼우기 · 마지막 작전</span><h1>중앙 코어</h1></div>${missionProgressMarkup('rescue',['무게 확인','길 열기','같은 힘 비교','코어 도착'])}</div>
-    <div class="rescue-stage"><div class="rescue-stage-head"><strong id="rescue-phase"></strong><span id="rescue-readout"></span><button class="button button-secondary rescue-walk-toggle" id="rescue-walk-toggle" hidden>기존 방식으로 하기</button><details class="rescue-notebook"><summary>내 발견 꺼내 쓰기 ▾</summary><div class="rescue-notes-body"><div id="rescue-clues"></div><p id="rescue-used-clue"></p><div id="rescue-checks" class="rescue-checks"></div><div id="rescue-runs" class="result-list"></div><p id="rescue-insight"></p></div></details></div>
+    <div class="rescue-stage"><div class="rescue-stage-head"><strong id="rescue-phase"></strong><span id="rescue-readout"></span><button class="button button-secondary rescue-walk-toggle" id="rescue-walk-toggle" hidden>작업대에서 하기</button><details class="rescue-notebook"><summary>내 발견 꺼내 쓰기 ▾</summary><div class="rescue-notes-body"><div id="rescue-clues"></div><p id="rescue-used-clue"></p><div id="rescue-checks" class="rescue-checks"></div><div id="rescue-runs" class="result-list"></div><p id="rescue-insight"></p></div></details></div>
       <div class="rescue-playfield">
         <svg class="rescue-world" viewBox="0 90 720 350" aria-label="코어와 장애물을 직접 움직이는 운반 작업대">
           <defs><linearGradient id="rescue-platform" x2="0" y2="1"><stop stop-color="#cda776"/><stop offset="1" stop-color="#77593e"/></linearGradient><marker id="hall-force-head" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#e0a33a"/></marker></defs>
@@ -642,7 +642,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
       const mounted = walking() && walk ? await walk.dock() : scene ? await scene.dock() : true;
       if (!active || !mounted) return;
       busy = false; controls.inert = false; finish.disabled = false; mounted3D = true;
-      sceneHost.classList.remove('is-docking'); syncView();
+      sceneHost.classList.remove('is-docking'); syncView(); syncWalk(phase());
       tell('코어를 다시 끼웠어요! 마을에 전기가 돌아왔어요. 두 길의 비교 기록을 다시 확인해요.');
       context.sound(840);
     }
@@ -677,7 +677,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     }).catch(() => {
       walkLoading = false; if (!active) return;
       // No WebGL or a failed download: the bench below does the same mission.
-      leaveWalk(); tell('걸어 다니는 작업장을 준비하지 못해 기존 방식으로 이어가요.'); update();
+      leaveWalk(); tell('3D로 걷기를 준비하지 못했어요. 작업대에서 이어가거나 3D로 걷기를 다시 눌러요.'); update();
     });
   }
   function renderWalkActions() {
@@ -691,10 +691,18 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
   }
   function syncWalk(step: number) {
     const on = walking();
+    // Delivery only enables docking. Keep this action next to the controls, including
+    // on a restored save or when the player walks away from the socket.
+    const actions = on ? walkContext.parentElement! : handle.parentElement!;
+    if (finish.parentElement !== actions) {
+      if (on) actions.append(finish);
+      else handle.after(finish);
+    }
     playfield.classList.toggle('is-walk', on); root.querySelector('.rescue-stage')!.classList.toggle('is-walk-stage', on); walkHost.hidden = !on;
     walkToggle.hidden = mounted3D; walkToggle.disabled = busy || stageLock;
-    walkToggle.textContent = walkOn ? '기존 방식으로 하기' : '걸어서 하기';
-    walkToggle.classList.toggle('is-suggested', on && walkMisses >= 3);
+    walkToggle.textContent = walkOn ? '작업대에서 하기' : '3D로 걷기';
+    walkToggle.classList.toggle('is-suggested', !walkOn || (on && walkMisses >= 3));
+    walkToggle.setAttribute('aria-label', walkOn ? '작업대에서 하기' : '3D로 걷기 · 방향판으로 이동');
     if (!on) return;
     if (!walk) prepareWalk();
     walkHost.dataset.phase = String(step); walkHost.classList.toggle('is-looking', walkLook); walkHost.classList.toggle('is-hall', hallActive());
@@ -709,7 +717,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
       : hallActive() ? walkPlace === 'box-back' || walkPlace === 'box-front' ? '밀기를 누르고 있어요. 오래 누를수록 힘이 커져요.' : '두 상자 중 하나를 골라 밀어 길을 열어요.'
       : root.querySelector('#rescue-corgi-tip')!.textContent ?? '';
     root.querySelector('#walk-tip')!.textContent = walkLook ? '방향판의 왼쪽·오른쪽으로 코어를 돌려 모양을 살펴봐요.'
-      : walkMisses >= 3 ? `콩이: ${step === 1 ? gateBlocks >= doorHintAfter ? doorHint() : '버튼을 끝까지 누르고 있어 봐!' : nextHint()} 어려우면 위의 ‘기존 방식으로 하기’로 바꿔도 돼.`
+      : walkMisses >= 3 ? `콩이: ${step === 1 ? gateBlocks >= doorHintAfter ? doorHint() : '버튼을 끝까지 누르고 있어 봐!' : nextHint()} 어려우면 위의 ‘작업대에서 하기’로 바꿔도 돼.`
       : walkWaiting(state, walkPlace) || clue;
     renderWalkActions();
     showFlash();
@@ -776,7 +784,7 @@ export function mountRescue(root: HTMLElement, context: AppContext): () => void 
     cancelInput();
     if (walkOn) leaveWalk();
     else { walkOn = true; walkMisses = 0; inspecting = false; if (scene) { scene.dispose(); scene = undefined; sceneTried = false; } }
-    tell(walkOn ? '걸어서 하는 방식으로 바꿨어요. 지금까지의 기록은 그대로예요.' : '기존 방식으로 바꿨어요. 지금까지의 기록은 그대로예요.'); update();
+    tell(walkOn ? '3D로 걸어 다니며 실험해요. 지금까지의 기록은 그대로예요.' : '작업대로 바꿨어요. 지금까지의 기록은 그대로예요.'); update();
   }, { signal });
   bindDirectionPad(walkHost.querySelector<HTMLElement>('.walk-pad')!, '[data-direction]', button => button.dataset.direction as MapPadDirection, {
     signal, blocked: walkBlocked,

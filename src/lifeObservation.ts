@@ -148,7 +148,7 @@ export function openLifeObservation(options: {
             <label class="life-intro-row"><span>한마디 더</span><input id="life-intro-note" maxlength="40" placeholder="안 써도 돼요" autocomplete="off"></label>
             <p class="life-intro-sentence" id="life-intro-sentence" role="status"></p>
           </section>
-          <button type="button" class="button button-primary" id="life-done">관찰 기록으로 마치기</button></div>
+          <button type="button" class="button button-primary" id="life-done">분류 완료 · 다음으로 →</button></div>
       </div>
       ${(['lever', 'ramp'] as const).map(tool => `<div class="life-basket is-${tool}" data-basket="${tool}">
         <button type="button" class="life-basket-head" data-basket="${tool}"><svg viewBox="0 0 64 40" aria-hidden="true" focusable="false">${toolIcons[tool]}</svg><strong>${lifeBaskets[tool].name}</strong><small>${lifeBaskets[tool].idea}</small></button>

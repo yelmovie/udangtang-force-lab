@@ -1,4 +1,4 @@
-import { learningTask, learningRecordComplete, learningSummary, type LearningRecord, type LearningTask } from './learningModel';
+import { firstPendingQuestion, learningTask, learningRecordComplete, learningSummary, type LearningRecord, type LearningTask } from './learningModel';
 import type { SaveData } from './state';
 import { balanceObjects, type StageId } from './data';
 import { inquiryPlans, planLabel } from './inquiryPlan';
@@ -94,12 +94,12 @@ export function openLearningReview(options: {
   const record: LearningRecord = previous?.signature === task.signature
     ? previous : { signature: task.signature, answers: [], completed: false };
   options.save.learning[options.stage] = record;
-  let step = 0;
+  let step = Math.max(0, firstPendingQuestion(task, record));
   let closed = false;
   let feedback = '';
   // A wrong pick locks the choices (no timer): opening a record card unlocks them in a new order.
   const wrongAt = (i: number) => !!record.answers[i] && record.answers[i]!.chosen !== task.questions[i].correct;
-  let locked = wrongAt(0);
+  let locked = wrongAt(step);
   const orders = task.questions.map(q => q.choices.map(c => c.id));
   const modal = document.createElement('div');
   modal.className = 'modal-layer learning-layer';
@@ -112,7 +112,7 @@ export function openLearningReview(options: {
     const answer = record.answers[step];
     const correct = answer?.chosen === q.correct;
     modal.innerHTML = `<section class="modal-card learning-card" role="dialog" aria-modal="true" aria-labelledby="learning-title">
-      <div class="learning-heading"><img src="/assets/village/corgi/down-1.webp" alt=""><div><p class="eyebrow">문제 풀기 · ${step + 1} / ${task.questions.length}</p><h2 id="learning-title">${task.stage === 'balance' ? '그림을 보고 생각해 봐요' : '내가 발견한 것을 써볼까요?'}</h2></div></div>
+      <div class="learning-heading"><img src="/assets/village/corgi/down-1.webp" alt=""><div><p class="eyebrow">문제 풀기 · ${step + 1} / ${task.questions.length}</p><h2 id="learning-title">${task.stage === 'balance' ? '그림을 보고 생각해 봐요' : '기록을 보고 답을 골라요'}</h2></div></div>
       <div class="learning-body"><div class="learning-records">
       ${predicted ? `<p class="learning-first-thought"><strong>콩이가 간직한 내 첫 생각:</strong> ${escape(predicted)} <span>· ${escape(inquiryPlans[options.stage].observation)}</span></p>` : ''}
       <p class="learning-record-label">▤ 내 실험에서 관찰한 기록</p><div class="learning-evidence-grid">${evidenceMarkup(task)}</div>
@@ -121,7 +121,7 @@ export function openLearningReview(options: {
       ${q.pair ? `<div class="learning-question-pair">${balancePair(q.pair)}</div>` : ''}
       <p class="answer-label">${fingerIcon} 아래에서 답을 하나 골라요</p><div class="learning-options">${orders[step].map(id => q.choices.find(c => c.id === id)!).map((choice,index) => `<button data-learning-choice="${choice.id}" class="learning-option ${answer?.chosen === choice.id ? correct ? 'is-selected' : 'is-wrong' : ''}" aria-pressed="${answer?.chosen === choice.id}" ${correct || locked ? 'disabled' : ''}><span class="answer-number" aria-hidden="true">${index+1}</span><span>${escape(choice.text)}</span></button>`).join('')}</div></section>
       <p class="learning-feedback ${correct ? 'is-correct' : ''}" role="status"><strong class="feedback-label">${correct ? '✓ 선택 결과 · 내 발견' : answer ? '다시 살펴볼 단서' : '답을 고를 때 살펴봐요'}</strong>${escape(feedback || (correct ? q.explanation : '어느 기록이 답의 근거일지 먼저 찾아봐요. 처음 생각이 달라도 괜찮아요.'))}</p>
-      <div class="learning-actions"><button class="button button-secondary" data-learning="back">결과로 돌아가기</button><button class="button button-primary" data-learning="next" ${correct ? '' : 'disabled'}>${step === task.questions.length - 1 ? '문제 다 풀었어요 →' : '다음 발견 →'}</button></div></div></div>
+      <div class="learning-actions"><button class="button button-secondary" data-learning="back">공방으로 돌아가기</button><button class="button button-primary" data-learning="next" ${correct ? '' : 'disabled'}>${step === task.questions.length - 1 ? '미션 완료하기 →' : '다음 문제 →'}</button></div></div></div>
     </section>`;
     modal.querySelectorAll<HTMLElement>('.learning-records .learning-evidence').forEach(card => { card.classList.toggle('is-recheck', locked); if (locked) { card.tabIndex = 0; card.setAttribute('role', 'button'); } });
     if (locked && !feedback) { feedback = `${recordSide(modal.querySelector('.learning-records'), modal.querySelector('.learning-quiz'))} 기록 카드를 눌러 다시 봐요.`; draw(); return; }
@@ -167,5 +167,5 @@ export function openLearningReview(options: {
   });
   document.body.append(modal);
   draw();
-  return abort;
+  return close;
 }

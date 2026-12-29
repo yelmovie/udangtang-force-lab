@@ -131,3 +131,15 @@ test('ramp labels form grammatical location phrases in learning summaries', () =
   assert.equal(`${model.getWorkshopDesign('ramp', 1).label}에서`, '길고 완만한 빗면에서');
   assert.equal(`${model.getWorkshopDesign('ramp', 0).label}에서`, '짧고 가파른 빗면에서');
 });
+
+test('manual workshop leads to untried designs even after out-of-order work and reload', () => {
+  const w = state.freshSave().workshop;
+  assert.deepEqual(model.nextWorkshopTrial(w), { tool:'direct', setting:0 });
+  w.direct = true;
+  for (const [tool,setting] of [['lever',2],['lever',0],['ramp',1]]) model.recordWorkshopTrial(w,tool,setting);
+  assert.deepEqual(model.nextWorkshopTrial(w), {tool:'lever', setting:1});
+  model.recordWorkshopTrial(w, 'lever',1);
+  assert.deepEqual(model.nextWorkshopTrial(w), {tool:'ramp', setting:0});
+  model.recordWorkshopTrial(w, 'ramp',0);
+  assert.equal(model.nextWorkshopTrial(w), null);
+});

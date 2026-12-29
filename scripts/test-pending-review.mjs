@@ -97,3 +97,36 @@ test('a forged pending mark is ignored', () => {
   stored.set(state.SAVE_KEY, JSON.stringify({ ...state.freshSave(), pendingStage: { id: 'nope', summary: 1 } }));
   assert.equal('pendingStage' in state.readSave(), false);
 });
+
+test('only an actual matching ramp choice counts toward the workshop review, and never twice', () => {
+  const save = state.freshSave();
+  const { workshop:w } = save;
+  w.trials = [{ tool:'ramp', setting:0, force:56, distance:2.5 }, { tool:'ramp', setting:1, force:32, distance:4.4 }];
+  const task = learning.missionReviewTask(save, 'workshop');
+  const record = () => save.learning?.workshop;
+  learning.recordRampChoice(save, 0);
+  assert.equal(record().completed, false);
+  assert.equal(record().answers[0].chosen, 'other');
+  learning.recordRampChoice(save, 1);
+  assert.deepEqual(record().answers, [{ first:'other', chosen:'best', tries:2 }]);
+  assert.equal(learning.learningRecordComplete(task, record()), false, 'the book cart question is independent');
+  assert.equal(learning.firstPendingQuestion(task, record()), 1);
+  record().answers.push({first:'ramp',chosen:'ramp',tries:1});
+  record().completed = true;
+  learning.recordRampChoice(save, 0);
+  assert.equal(learning.learningRecordComplete(task, record()), true);
+  assert.equal(learning.firstPendingQuestion(task, record()), -1);
+  assert.equal(learning.firstPendingQuestion({...task,signature:'different'},record()), 0);
+});
+
+test('new core review asks for evidence, but an existing book cart retry keeps its answer', () => {
+  const save = state.freshSave();
+  save.rescue.runs = [{route:'short',force:1,success:false},{route:'long',force:1,success:true}];
+  const task = learning.missionReviewTask(save,'rescue');
+  assert.equal(task.questions[0].id, 'evidence');
+  const signature = JSON.stringify({stage:'rescue',cards:task.cards,questions:[['books','long']]});
+  save.learning = {rescue:{signature,answers:[{first:'short',chosen:'short',tries:1}],completed:false}};
+  const previous = learning.missionReviewTask(save,'rescue');
+  assert.equal(previous.signature,signature);
+  assert.equal(learning.missionReviewRecord(save,previous).answers[0].chosen,'short');
+});

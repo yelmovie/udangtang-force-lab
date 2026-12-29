@@ -2,7 +2,8 @@ import type { AppContext } from '../appTypes';
 import { icons } from '../icons';
 import type { WorkshopScene } from '../three/workshopScene';
 import { createWorkshopScene2D } from '../three/workshopScene2d';
-import { applyWorkshopL2Attempt, workshopExplorationReady, workshopActivitySteps, getWorkshopDesign, hasWorkshopComparison, isBestWorkshopDesign, judgeWorkshopL2, recordWorkshopTrial, workshopBudget, workshopCargos, workshopL2Complete, workshopL2Current, workshopL2DesignLabel, workshopL2Force, workshopL2Hint, workshopL2HintLevel, workshopL2Recap, type LeverSetting, type RampSetting, type WorkshopL2Result, type WorkshopTool } from '../workshopModel';
+import { recordRampChoice } from '../learningModel';
+import { nextWorkshopTrial, applyWorkshopL2Attempt, workshopExplorationReady, workshopActivitySteps, getWorkshopDesign, hasWorkshopComparison, isBestWorkshopDesign, judgeWorkshopL2, recordWorkshopTrial, workshopBudget, workshopCargos, workshopL2Complete, workshopL2Current, workshopL2DesignLabel, workshopL2Force, workshopL2Hint, workshopL2HintLevel, workshopL2Recap, type LeverSetting, type RampSetting, type WorkshopL2Result, type WorkshopTool } from '../workshopModel';
 import { missionProgressMarkup, setMissionProgress } from '../missionProgress';
 import { fingerIcon } from '../interactionHints';
 import { showPredictionChip } from '../predictionChip';
@@ -72,6 +73,18 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
   const recordButton = root.querySelector<HTMLButtonElement>('#workshop-open-record')!;
   const autoGo = root.querySelector<HTMLButtonElement>('#workshop-auto-go')!;
   let recordDialog: HTMLDialogElement | null = null;
+  // The direct-lift pose has no apparatus. Put the two actionable choices beside the cargo.
+  const picker = document.createElement('div');
+  picker.className = 'workshop-picker';
+  picker.hidden = true;
+  picker.innerHTML = '<strong></strong>' +
+    '<button type="button" data-pick="lever"><svg viewBox="0 0 80 52" aria-hidden="true"><path fill="#de9142" d="M36 46l12-23 12 23z"/><path stroke="#77472b" stroke-width="7" d="M4 18l72 13"/><rect x="56" y="7" width="19" height="19" rx="3" fill="#198079" transform="rotate(10 56 7)"/></svg>지레로 들기 →</button>' +
+    '<button type="button" data-pick="ramp"><svg viewBox="0 0 80 52" aria-hidden="true"><path fill="#de9142" d="M5 46l69-30v30z"/><path stroke="#77472b" stroke-width="5" d="M5 46l69-30"/><rect x="25" y="13" width="19" height="19" rx="3" fill="#198079" transform="rotate(-23 25 13)"/></svg>빗면으로 밀기 →</button>';
+  world.append(picker);
+  const shortcut = document.createElement('button');
+  shortcut.type = 'button';
+  shortcut.className = 'button button-primary workshop-shortcut';
+  const manual = () => !autoPlaying && !context.autoDemoEnabled();
   const hint = mountCorgiHint(root, {
     now: () => instruction(),
     missing: () => level === 1 ? state.direct ? nextHint() : '' : workshopL2Complete(levelRecord()) ? '' : `${workshopCargos[cargoIndex()].label}을 콩이 힘 6칸 안에서 올려요. 빨간 칸이 남으면 설계를 바꿔 봐요.`,
@@ -168,24 +181,45 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     renderBudget();
   }
   function effortLevel() { const force = toolForce(); return level === 2 ? (force > workshopBudget ? 'hard' : 'easy') : force >= 100 ? 'hard' : force >= 50 ? 'mid' : 'easy'; }
+  function openRequest() {
+    if (level !== 1 || !workshopExplorationReady(state) || heldPointer !== null || keyHeld || designPointer !== null || waiting || sliding) return;
+    recordDialog?.close();
+    showRequestLetter(root, 'workshop', enterRequest, () => context.save);
+  }
   /** The shared stage popup: this try's line on top, then the record board (force bars, question, request invite). */
   function openRecord(label: string, lead: string, tryMarkup = '') {
     recordPending = null;
     if (recordDialog) { recordDialog.querySelector('.stage-popup-label')!.textContent = label; recordDialog.querySelector('.stage-popup-lead')!.textContent = lead; return; }
     const dialog = recordDialog = document.createElement('dialog');
     dialog.className = 'stage-popup workshop-record-popup';
+    dialog.classList.toggle('is-delivery-result', level === 2 && label === '의뢰 결과');
     dialog.setAttribute('aria-labelledby', 'workshop-record-title');
     dialog.innerHTML = `<div class="stage-popup-card"><button class="stage-popup-close" aria-label="닫기">×</button><span class="stage-popup-label"></span><h2 id="workshop-record-title">${level === 2 ? '공방 친구의 의뢰' : '힘 막대 기록'}</h2><div class="stage-popup-body"><p class="stage-popup-lead"></p>${tryMarkup ? `<div class="workshop-record-try">${tryMarkup}</div>` : ''}<div class="workshop-record-slot"></div></div><div class="stage-popup-actions"><button class="button button-primary" id="workshop-record-close">계속 실험하기</button></div></div>`;
     dialog.querySelector('.stage-popup-label')!.textContent = label;
     dialog.querySelector('.stage-popup-lead')!.textContent = lead;
     dialog.querySelector('.workshop-record-slot')!.replaceWith(notebookBoard);
-    dialog.querySelectorAll('.stage-popup-close, #workshop-record-close').forEach(button => button.addEventListener('click', () => dialog.close()));
+    const proceed = dialog.querySelector<HTMLButtonElement>('#workshop-record-close')!;
+    dialog.querySelector('.stage-popup-close')!.addEventListener('click', () => dialog.close());
+    if (level === 1 && manual() && workshopExplorationReady(state) && !workshopL2Complete(levelRecord())) {
+      dialog.classList.add('has-workshop-next');
+      proceed.id = 'workshop-open-request';
+      proceed.textContent = '화물 운반 의뢰 보기';
+      proceed.addEventListener('click', openRequest);
+    } else {
+      const finished = workshopExplorationReady(state) && workshopL2Complete(levelRecord());
+      if (finished) {
+        dialog.classList.add('has-workshop-next');
+        proceed.textContent = finish.textContent;
+      }
+      else if (nextCargoReady) proceed.textContent = '다음 화물 · ' + workshopCargos[savedCargo()].label + ' →';
+      else if (level === 2) proceed.textContent = tool === 'direct' ? '도구 고르기 →' : '설계 바꾸기 →';
+      proceed.addEventListener('click', () => { dialog.close(); if (finished) finish.click(); });
+    }
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
     dialog.addEventListener('close', () => { notebookStore.append(notebookBoard); dialog.remove(); if (recordDialog === dialog) recordDialog = null; nextCargo(); });
     root.querySelector('.workshop-redesign')!.append(dialog);
     dialog.showModal();
-    if (nextCargoReady) dialog.querySelector('#workshop-record-close')!.textContent = '다음 화물 →';
-    dialog.querySelector<HTMLButtonElement>('#workshop-record-close')!.focus();
+    proceed.focus({ preventScroll: true });
   }
   const queueRecord = (lead: string, tryMarkup = '') => { if(level===1&&!workshopExplorationReady(state)) return; recordPending = { label: level === 2 ? '의뢰 결과' : '실험 결과', lead, tryMarkup }; };
   const traceMarkup = (label: string, result: WorkshopL2Result) => `<div class="workshop-trace" data-ok="${result.success}" data-age="0"><strong>${label}</strong><span class="trace-cells" aria-hidden="true">${cellsMarkup(result)}</span><span>${result.success ? '✓ 콩이 힘 6칸 안에서 올렸어요' : `${missingText(result)} · 멈춤`}</span></div>`;
@@ -195,8 +229,54 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     if (heldPointer !== null && handle.hasPointerCapture(heldPointer)) handle.releasePointerCapture(heldPointer);
     heldPointer = null; completedGesture = false; progress = 0; positionHandle();
   }
+  function syncWorkshopAction(busy: boolean) {
+    const complete = workshopL2Complete(levelRecord()) && workshopExplorationReady(state);
+    const choose = level === 2 && tool === 'direct' && !complete;
+    picker.hidden = !choose || !scene;
+    if (choose) {
+      picker.querySelector('strong')!.textContent = world.classList.contains('is-flat') ? '도구를 골라요' : '3D 도구를 골라요';
+      picker.querySelectorAll('button').forEach(button => { button.disabled = busy; });
+    }
+    const dock = root.querySelector<HTMLElement>('.workshop-design-dock:not([hidden])')!;
+    const tried = tool === 'direct' ? state.direct : state.trials.some(run => run.tool === tool && run.setting === currentSetting());
+    const advance = level === 1 && manual() && tried && !complete;
+    const next = advance ? nextWorkshopTrial(state) : null;
+    root.querySelectorAll<HTMLButtonElement>('.design-stop').forEach(button => {
+      const kind = button.hasAttribute('data-lever') ? 'lever' : 'ramp';
+      button.classList.toggle('is-tried', level === 1 && manual() && state.trials.some(r => r.tool === kind && r.setting === Number(button.dataset[kind])));
+    });
+    if (advance) {
+      shortcut.textContent = !next ? '화물 운반 의뢰 보기 →'
+        : next.tool === 'direct' ? '직접 들기 →' : next.tool !== tool ? (next.tool === 'ramp' ? '다음 · 빗면 →' : '다음 · 지레 →')
+        : next.tool === 'lever' ? '다음 받침점 →' : '다른 길이로 바꾸기 →';
+      shortcut.disabled = busy || !scene;
+      if (shortcut.parentElement !== dock) dock.append(shortcut);
+    } else shortcut.remove();
+    if (complete) {
+      finish.textContent = context.save.pendingStage?.id === 'workshop' ? '문제 이어 풀기 →' : '생활 속 도구 찾기 →';
+      if (finish.parentElement !== dock) dock.append(finish);
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-tap-run]').forEach(button => {
+      button.hidden = advance || (level === 2 && complete);
+    });
+  }
+  shortcut.addEventListener('click', () => {
+    const next = nextWorkshopTrial(state);
+    if (!next) { openRequest(); return; }
+    if (next.tool === 'lever') state.fulcrumPosition = next.setting as LeverSetting;
+    if (next.tool === 'ramp') state.rampLength = next.setting as RampSetting;
+    configure(next.tool);
+    context.commit();
+    root.querySelector<HTMLButtonElement>('.workshop-design-dock:not([hidden]) [data-tap-run]')?.focus({ preventScroll: true });
+  }, { signal });
+  picker.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach(button => button.addEventListener('click', () => {
+    configure(button.dataset.pick as WorkshopTool);
+    root.querySelector<HTMLButtonElement>('.workshop-design-dock:not([hidden]) .design-stop[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }, { signal }));
   function update() {
     const busy = heldPointer !== null || keyHeld || designPointer !== null || waiting || sliding;
+    const delivered = workshopExplorationReady(state) && workshopL2Complete(levelRecord());
+    finish.disabled = busy || !delivered;
     if (recordPending && !busy) openRecord(recordPending.label, recordPending.lead, recordPending.tryMarkup);
     recordButton.disabled = busy;
     // Level 1 order: ① → ② → ③. Finished tools get a check, the next one glows with "다음".
@@ -209,7 +289,7 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
       button.dataset.next = String(id === nextTool && id !== tool);
     });
     slider.disabled = !scene || busy || tool!=='ramp';
-    handle.disabled = !scene;
+    handle.disabled = !scene || (level === 2 && delivered);
     fulcrum.hidden=tool!=='lever'; fulcrum.disabled=!scene||heldPointer!==null||keyHeld||waiting||sliding;
     heightRuler.hidden=tool==='direct';
     fulcrum.setAttribute('aria-valuetext',getWorkshopDesign('lever',state.fulcrumPosition).label);
@@ -236,6 +316,7 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     actorWrap.dataset.effort = effort;
     actorWrap.querySelector('.effort-word')!.textContent = effort === 'hard' ? '끙! 힘들어' : effort === 'mid' ? '으쌰!' : '가뿐해!';
     actorWrap.setAttribute('aria-label', `${actorWrap.getAttribute('aria-label')} · ${effort === 'hard' ? '힘이 많이 들어요' : effort === 'mid' ? '힘이 조금 들어요' : '힘이 적게 들어요'}`);
+    syncWorkshopAction(busy);
     root.querySelector<HTMLElement>('#workshop-instruction span')!.textContent = instruction();
     const steps = workshopActivitySteps(state);
     const notebook=root.querySelector<HTMLElement>('.workshop-notebook')!;
@@ -276,9 +357,8 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     root.querySelector<HTMLElement>('#workshop-choice')!.innerHTML = finding && tool !== 'direct' ? `<p class="finding-earned">✓ 작은 힘, 더 먼 길!</p><p class="workshop-finding">${tool === 'lever' ? '받침점이 화물에 가까울수록 힘은 작게 들고, 손잡이는 더 멀리 움직여요.' : '빗면이 길고 완만할수록 힘은 작게 들고, 화물은 더 먼 길을 가요.'}</p>` : '';
     const otherTool = tool === 'lever' ? 'ramp' : 'lever';
     if (finding && tool !== 'direct' && !steps[otherTool]) root.querySelector<HTMLElement>('#workshop-choice')!.insertAdjacentHTML('beforeend', `<button class="button button-primary workshop-next-tool" data-next-tool="${otherTool}" ${busy ? 'disabled' : ''}>${otherTool === 'ramp' ? '③ 빗면 실험하러 가기 →' : '② 지레 실험하러 가기 →'}</button>`);
-    if (workshopExplorationReady(state)) root.querySelector<HTMLElement>('#workshop-choice')!.insertAdjacentHTML('beforeend', workshopL2Complete(levelRecord()) ? '<p class="finding-earned">✓ 공방 친구의 의뢰도 끝냈어요</p>' : `<div class="workshop-request-invite"><img src="/assets/game/corgi-observe.webp" alt="" draggable="false"><p><strong>공방 친구의 의뢰가 왔어요!</strong>콩이 힘으로 화물 3개를 올려 줄래요?</p><button id="workshop-open-request" class="button button-primary" ${busy ? 'disabled' : ''}>${requestOpenLabel} →</button></div>`);
+    if (!manual() && workshopExplorationReady(state)) root.querySelector<HTMLElement>('#workshop-choice')!.insertAdjacentHTML('beforeend', workshopL2Complete(levelRecord()) ? '<p class="finding-earned">✓ 공방 친구의 의뢰도 끝냈어요</p>' : `<div class="workshop-request-invite"><img src="/assets/game/corgi-observe.webp" alt="" draggable="false"><p><strong>공방 친구의 의뢰가 왔어요!</strong>콩이 힘으로 화물 3개를 올려 줄래요?</p><button id="workshop-open-request" class="button button-primary" ${busy ? 'disabled' : ''}>${requestOpenLabel} →</button></div>`);
     }
-    finish.disabled = busy || !workshopExplorationReady(state) || !workshopL2Complete(levelRecord());
     syncAutoButton(autoGo, root.querySelector<HTMLElement>('.workshop-redesign')!, autoPlaying, context.autoDemoEnabled() && level === 1 && !!scene && !workshopExplorationReady(state), busy);
     const leverRuns=state.trials.filter(r=>r.tool==='lever'), rampRuns=state.trials.filter(r=>r.tool==='ramp');
     setMissionProgress(root,[steps.direct,steps.lever,steps.ramp,workshopL2Complete(levelRecord())],
@@ -327,14 +407,17 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     if (!result.success) {
       misses++;
       setFeedback(`콩이 힘으로는 ${name}이 올라가지 않았어요. 필요한 힘보다 ${result.overCells}칸 모자랐어요. ${workshopL2Hint(workshopL2HintLevel(misses), tool, currentSetting())}`);
-      queueRecord(feedback); slideBack(); return;
+      queueRecord(feedback, traceMarkup(label, result)); slideBack(); return;
     }
     misses = 0; context.sound(780);
-    if (workshopL2Complete(levelRecord())) { setFeedback(`${name}도 '${label}' 설계로 올렸어요! 세 화물을 모두 옮겼어요. 이제 생활 속 도구를 찾아요.`); queueRecord(feedback, traceMarkup(label, result)); update(); return; }
+    if (workshopL2Complete(levelRecord())) {
+      setFeedback('세 화물을 모두 올렸어요! 이제 생활 속에서 지레와 빗면을 찾아봐요.');
+      queueRecord(feedback, traceMarkup(label, result)); update(); return;
+    }
     // The result stays on screen; the next cargo comes only when the student closes the result (no timer).
     setFeedback(`${name}을 '${label}' 설계로 콩이의 힘 안에서 올렸어요! 결과를 보고 '다음 화물'을 눌러요.`);
     nextCargoReady = true; update();
-    queueRecord(`${name}을 '${label}' 설계로 콩이의 힘 안에서 올렸어요! '다음 화물'을 누르면 다음 화물이 와요.`, traceMarkup(label, result));
+    queueRecord(name + '을 올렸어요! ' + (cargo === 0 ? '다음에는 다른 도구도 써 볼까요?' : '이제 가장 무거운 화물에 도전해요.'), traceMarkup(label, result));
     update();
   }
   /** Bring in the next request cargo, after the student has seen the last result. */
@@ -365,8 +448,12 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
   }
   /** One line telling the student the next physical action. */
   function instruction() {
+    if (workshopExplorationReady(state) && workshopL2Complete(levelRecord())) return context.save.pendingStage?.id === 'workshop' ? '문제를 이어서 풀어요' : '생활 속 도구를 찾아요';
+    if (level === 2 && tool !== 'direct' && !traces.length && cargo === 1) return '보통 화물을 올려 봐요';
+    if (level === 2 && tool !== 'direct' && !traces.length && cargo === 2) return '힘을 더 줄여 봐요';
     if (level === 2) return tool === 'direct' ? '지레나 빗면을 골라요' : tool === 'lever' ? '받침점을 옮기고, 손잡이를 아래로 눌러요' : '길이를 고르고, 손잡이를 오른쪽으로 밀어요';
     const steps = workshopActivitySteps(state);
+    if (manual() && workshopExplorationReady(state)) return '화물 운반 의뢰를 받아요';
     if (tool === 'direct') return state.direct ? '② 지레를 눌러 이어서 해요' : '손잡이를 위로 끝까지 끌어요';
     const tried = state.trials.some(run => run.tool === tool && run.setting === currentSetting());
     const finding = tool === 'lever' ? state.leverFinding : state.rampFinding;
@@ -511,12 +598,13 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
   window.addEventListener('resize',()=>{ endDesign(true); if (keyHeld || heldPointer !== null) end(true); },{signal});
   const resizeObserver=new ResizeObserver(()=>{if(active)requestAnimationFrame(positionHandle);}); resizeObserver.observe(world);
   notebookBoard.addEventListener('click', event => {
-    if ((event.target as Element).closest('#workshop-open-request')) { if(level===1&&workshopExplorationReady(state)&&heldPointer===null&&!keyHeld&&designPointer===null&&!waiting&&!sliding) { recordDialog?.close(); showRequestLetter(root,'workshop',enterRequest, () => context.save); } return; }
+    if ((event.target as Element).closest('#workshop-open-request')) { openRequest(); return; }
     const nextTool = (event.target as Element).closest<HTMLButtonElement>('[data-next-tool]')?.dataset.nextTool as WorkshopTool | undefined;
     if (nextTool) { recordDialog?.close(); configure(nextTool); return; }
     if (level === 2) return;
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-finding]');
     if (!button || tool === 'direct' || keyHeld || heldPointer !== null || designPointer!==null || performance.now() < choiceLockUntil) return;
+    if (tool === 'ramp' && manual() && !context.save.completed.includes('workshop')) recordRampChoice(context.save, Number(button.dataset.finding));
     if (isBestWorkshopDesign(state.trials, tool, Number(button.dataset.finding))) {
       if (tool === 'lever') state.leverFinding = state.lever = true; else state.rampFinding = state.ramp = true;
       const left = workshopActivitySteps(state);
@@ -525,6 +613,7 @@ export function mountWorkshop(root: HTMLElement, context: AppContext): () => voi
     } else {
       // A miss pauses the choices briefly so the next pick follows a look at the bars, not a reflex.
       const message='고른 설계의 힘 막대가 더 길어요. 막대 두 개의 끝을 견주어 보고 잠시 뒤 다시 골라요.';
+      if (tool === 'ramp' && manual()) context.commit();
       choiceLockUntil = performance.now() + choiceLockMs; context.sound(520); setFeedback(message); update();
       root.querySelector('#workshop-choice')!.textContent=message;
       window.setTimeout(() => { if (active) update(); }, choiceLockMs);

@@ -11,7 +11,7 @@ import './storyVideo.css';
 import './stagePopup.css';
 import { introSentence, openLifeObservation } from './lifeObservation';
 import { stageFinishLines, stages, type PageId, type StageId } from './data';
-import { completeStage, freshSave, markExperimentDone, readSave, stageIsOpen, writeSave, type SaveData } from './state';
+import { completeStage, freshSave, markExperimentDone, nextIncomplete, readSave, stageIsOpen, writeSave, type SaveData } from './state';
 import { mountCargo } from './screens/cargo';
 import { mountBalance } from './screens/balance';
 import { mountScale } from './screens/scale';
@@ -30,7 +30,7 @@ import type { AppContext } from './appTypes';
 import { challenges } from './challenges';
 import { mountMissionReview, openLearningReview } from './learningReview';
 import { openConceptClip, syncConceptButton } from './conceptClip';
-import { learningTask, missionReviewTask, missionReviewRecord, learningRecordComplete } from './learningModel';
+import { missionReviewTask, missionReviewRecord, learningRecordComplete } from './learningModel';
 import { predictionRecap } from './inquiryPlan';
 import { earnedToolCards, toolCardInfo, toolCards } from './toolCards';
 import { bagIcon, openToolBag, toolCardRevealMarkup } from './toolBag';
@@ -128,7 +128,7 @@ function navigate(page: PageId) {
     toast('다섯 미션을 마치면 연구 기록을 볼 수 있어요.');
     return;
   }
-  closeWorkshopReview?.();
+  closeWorkshopReview?.(); closeWorkshopReview = null;
   closeMissionResult?.();
   if (page === 'map' && stages.some(stage => stage.id === viewPage)) villageReturn = viewPage as StageId;
   if (!backNavigation && page !== viewPage) { pageHistory.push(viewPage); if (pageHistory.length > 20) pageHistory.shift(); history.pushState({ page }, ''); }
@@ -142,7 +142,11 @@ function navigate(page: PageId) {
 }
 
 function finish(stageId: StageId, summary: string) {
-  if (closeMissionResult || document.querySelector('#life-title')) return;
+  if (closeMissionResult || closeWorkshopReview || document.querySelector('#life-title')) return;
+  if (!adminUnlocked && stageId === 'workshop' && save.pendingStage?.id === stageId) {
+    finishWithEvidence(stageId, save.pendingStage.summary);
+    return;
+  }
   if (stageId === 'workshop') {
     const activeSave = adminSave ?? save;
     openLifeObservation({ app, value: activeSave.lifeObservation,
@@ -150,130 +154,41 @@ function finish(stageId: StageId, summary: string) {
       onDone: () => {
         const observation = activeSave.lifeObservation!;
         const intro = introSentence(observation.intro);
-        finishWorkshopWithEvidence(stageId, `${summary} 생활 속 도구 분류: ${observation.object.trim()} / ${observation.use.trim()}${intro ? ` 짝에게 소개할 말: ${intro}` : ''}`);
+        finishWithEvidence(stageId, `${summary} 생활 속 도구 분류: ${observation.object.trim()} / ${observation.use.trim()}${intro ? ` 짝에게 소개할 말: ${intro}` : ''}`);
       },
     });
   } else finishWithEvidence(stageId, summary);
 }
 
-/** The workshop keeps its original questions before the discovery screen. */
-function questionsSolved(target: SaveData, stageId: StageId) {
-  const task = learningTask(target, stageId);
-  return !task || learningRecordComplete(task, target.learning?.[stageId]);
-}
-
-function finishWorkshopWithEvidence(stageId: StageId, summary: string) {
+function finishWithEvidence(stageId: StageId, summary: string) {
+  if (closeMissionResult || closeWorkshopReview) return;
   const activeSave = adminSave ?? save;
-  if (!adminUnlocked && !activeSave.completed.includes(stageId) && !questionsSolved(activeSave, stageId)) {
+  const stage = stages.find(item => item.id === stageId)!;
+  const challenge = challenges(activeSave).find(item => item.id === stageId)!;
+  const firstCompletion = !activeSave.completed.includes(stageId);
+  const reviewTask = firstCompletion && !adminUnlocked ? missionReviewTask(activeSave, stageId) : null;
+  // Workshop has two questions. Open only the unanswered part, then use the
+  // same single reward and navigation panel as every other mission.
+  if (stageId === 'workshop' && reviewTask && !learningRecordComplete(reviewTask, activeSave.learning?.workshop)) {
     if (!markExperimentDone(save, stageId, summary)) toast('기록을 저장하지 못했어요. 브라우저 저장 설정을 확인해 주세요.');
-    openWorkshopReviewGate(stageId);
+    const resume = () => {
+      closeWorkshopReview = null;
+      if (learningRecordComplete(reviewTask, activeSave.learning?.workshop)) {
+        finishWithEvidence(stageId, summary);
+      } else {
+        const resumeButton = app.querySelector<HTMLButtonElement>('#workshop-finish');
+        if (resumeButton) {
+          resumeButton.textContent = '문제 이어 풀기 →';
+          resumeButton.focus({ preventScroll: true });
+        }
+        const hint = app.querySelector('#workshop-instruction span');
+        if (hint) hint.textContent = '문제를 이어서 풀어요';
+      }
+    };
+    closeWorkshopReview = openLearningReview({ app, save, stage: stageId, commit: persist, onClose: resume, onDone: resume });
     return;
   }
-  const firstCompletion = !activeSave.completed.includes(stageId);
-  if (adminUnlocked && adminSave) {
-    // Preview the village restoration in memory without writing a student's save.
-    if (!adminSave.completed.includes(stageId)) adminSave.completed.push(stageId);
-    adminSave.evidence[stageId] = summary;
-  }
-  if (!adminUnlocked && !completeStage(save, stageId, summary)) toast('기록을 저장하지 못했어요. 브라우저 저장 설정을 확인해 주세요.');
-  if (firstCompletion && activeSave.completed.includes(stageId)) villageCelebration = stageId;
-  tone(710); window.setTimeout(() => tone(780), 200);
-  const stage = stages.find(item => item.id === stageId)!;
-  const challenge = challenges(activeSave).find(item => item.id === stageId)!;
-  // A tool card is shown only the first time a mission is completed; it is recomputed, never stored.
-  const newCard = firstCompletion && activeSave.completed.includes(stageId) ? toolCards(activeSave).find(card => card.stage === stageId) : undefined;
-  // The changed village opens only after the stage's questions are solved.
-  const reviewTask = learningTask(activeSave, stageId);
-  const reviewSolved = () => !reviewTask || learningRecordComplete(reviewTask, activeSave.learning?.[stageId] ?? { signature: '', answers: [], completed: false });
-  const modal = document.createElement('div');
-  modal.className = 'modal-layer';
-  modal.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="world-title">
-      <div class="modal-emblem">${icons.sparkle}</div>
-      <p class="eyebrow">${adminUnlocked ? '관리자 미리보기 · 실험 결과' : '새로운 발견 · 실험실 복구!'}</p>
-      <h2 id="world-title">${stage.evidence}</h2>
-      ${newCard ? toolCardRevealMarkup(newCard) : ''}
-      <div class="discovery-recap"><img src="/assets/game/corgi-success.webp" alt=""><div><strong class="discovery-key">${escapeHtml(toolCardInfo[stageId].idea)}</strong>${guessMarkup(predictionRecap(activeSave, stageId))}</div></div>
-      <div class="world-concept"></div>
-      ${reviewTask ? `<section class="world-review question-zone question-zone-compact"><span class="question-label">마을로 가기 전 문제</span><p class="question-prompt">내 실험 기록을 보고 문제를 풀어요</p><button class="button button-primary" id="world-review">문제 풀기</button></section>` : ''}<details class="discovery-detail"><summary>도전 과제 (선택)</summary><p>${challenge.done ? `${challenge.label} 완료` : challenge.hint}</p><p class="discovery-record">${escapeHtml(summary)}</p></details>
-      ${adminUnlocked ? '<p class="small-note">미리보기 결과는 학생 진행 기록에 반영되지 않습니다.</p>' : `<div class="world-meter"><span style="width:${save.completed.length * 20}%"></span></div><p class="small-note">전체 실험실 복구 ${save.completed.length * 20}% · 미션 ${save.completed.length}/5 완료</p>`}
-      <button class="button button-primary" id="world-continue">달라진 마을 보러 가기</button><p class="world-lock-note" id="world-lock-note" role="status"></p>
-    </div>`;
-  document.body.append(modal);
-  playVoiceLine(`npc-dialogue/${stageId}-discovery`);
-  confetti(modal.querySelector<HTMLElement>('.modal-card')!);
-  const appWasInert = app.inert;
-  app.inert = true;
-  const next = modal.querySelector<HTMLButtonElement>('#world-continue')!;
-  const reviewButton = modal.querySelector<HTMLButtonElement>('#world-review');
-  syncConceptButton(modal.querySelector('.world-concept')!, stageId, true);
-  const syncLock = () => {
-    const solved = reviewSolved() || adminUnlocked;
-    next.disabled = !solved;
-    modal.querySelector<HTMLElement>('#world-lock-note')!.textContent = solved ? '' : '위의 문제를 풀면 달라진 마을을 볼 수 있어요.';
-    modal.querySelector('.world-review')?.classList.toggle('is-solved', solved);
-    if (reviewButton) { reviewButton.textContent = solved ? '✓ 문제 다시 보기' : '문제 풀기'; reviewButton.className = `button ${solved ? 'button-secondary' : 'button-primary'}`; }
-  };
-  syncLock();
-  const dismiss = () => { if (closeMissionResult !== dismiss) return; closeMissionResult = null; stopVoiceLine(); app.inert = appWasInert; modal.remove(); };
-  closeMissionResult = dismiss;
-  modal.addEventListener('modal-dismiss', dismiss);
-  const close = () => { dismiss(); navigate('map'); };
-  reviewButton?.addEventListener('click', () => {
-    modal.hidden = true;
-    const restore = () => { closeWorkshopReview = null; modal.hidden = false; syncLock(); (next.disabled ? reviewButton : next).focus(); };
-    closeWorkshopReview = openLearningReview({ app, save: activeSave, stage: stageId, commit: () => { if (!adminUnlocked) persist(); }, onClose: restore, onDone: restore });
-    if (!closeWorkshopReview) restore();
-  });
-  modal.addEventListener('keydown', event => {
-    if (event.key !== 'Tab') return;
-    wrapTabAtEnds(event, shownItems(modal, 'button,summary'));
-  });
-  next.addEventListener('click', close, { once: true });
-  (next.disabled && reviewButton ? reviewButton : next).focus();
-}
-
-function openWorkshopReviewGate(stageId: StageId) {
-  if (closeWorkshopReview || document.querySelector('#world-title')) return;
-  const stage = stages.find(item => item.id === stageId)!;
-  const modal = document.createElement('div');
-  modal.className = 'modal-layer';
-  modal.innerHTML = `<div class="modal-card review-gate" role="dialog" aria-modal="true" aria-labelledby="world-title">
-      <div class="modal-emblem">${icons.check}</div>
-      <p class="eyebrow">MISSION 0${stage.mission} · 실험 완료!</p>
-      <h2 id="world-title">마지막으로 문제를 풀어요</h2>
-      <section class="world-review question-zone question-zone-compact"><span class="question-label">마을로 가기 전 문제</span><p class="question-prompt">내 실험 기록을 보고 문제를 풀어요</p><button class="button button-primary" id="gate-review">문제 풀기</button></section>
-      <p class="world-lock-note">문제를 다 풀면 도구 카드를 받고, 달라진 마을을 볼 수 있어요.</p>
-      <button class="button button-secondary" id="gate-back">실험 더 해 보기</button>
-    </div>`;
-  document.body.append(modal);
-  const appWasInert = app.inert;
-  app.inert = true;
-  const review = modal.querySelector<HTMLButtonElement>('#gate-review')!;
-  const close = () => { if (closeMissionResult !== close) return; closeMissionResult = null; app.inert = appWasInert; modal.remove(); };
-  closeMissionResult = close;
-  review.addEventListener('click', () => {
-    modal.hidden = true;
-    const back = () => {
-      closeWorkshopReview = null;
-      const pending = save.pendingStage;
-      if (pending?.id === stageId && questionsSolved(save, stageId)) { close(); finishWorkshopWithEvidence(stageId, pending.summary); return; }
-      modal.hidden = false; review.focus();
-    };
-    closeWorkshopReview = openLearningReview({ app, save, stage: stageId, commit: () => persist(), onClose: back, onDone: back });
-    if (!closeWorkshopReview) back();
-  });
-  modal.querySelector('#gate-back')!.addEventListener('click', close);
-  modal.addEventListener('modal-dismiss', close);
-  review.focus();
-}
-
-function finishWithEvidence(stageId: StageId, summary: string) {
-  if (closeMissionResult) return;
-  const activeSave = adminSave ?? save;
-  const stage = stages.find(item => item.id === stageId)!;
-  const challenge = challenges(activeSave).find(item => item.id === stageId)!;
-  const firstCompletion = !activeSave.completed.includes(stageId);
-  const task = firstCompletion && !adminUnlocked ? missionReviewTask(activeSave, stageId) : null;
+  const task = stageId === 'workshop' ? null : reviewTask;
   const record = task ? missionReviewRecord(activeSave, task) : null;
   if (task && record) {
     activeSave.learning ??= {};
@@ -293,7 +208,7 @@ function finishWithEvidence(stageId: StageId, summary: string) {
         <div class="world-concept"></div>
         <details class="discovery-detail"><summary>내 기록과 도전 과제</summary><p>${challenge.done ? `${challenge.label} 완료` : escapeHtml(challenge.hint)}</p><p class="discovery-record">${escapeHtml(summary)}</p></details>
       </div>
-      <div class="mission-result-actions"><button type="button" class="button button-secondary" id="world-back"${task ? '' : ' hidden'}>실험 더 해 보기</button><button type="button" class="button button-primary" id="world-continue" disabled>달라진 마을 보러 가기</button></div>
+      <div class="mission-result-actions"><button type="button" class="button button-secondary" id="world-back"${task ? '' : ' hidden'}>실험 더 해 보기</button><button type="button" class="button button-primary" id="world-continue" disabled>마을 지도로 가기 →</button></div>
     </div>`;
   const card = modal.querySelector<HTMLElement>('.modal-card')!;
   const review = modal.querySelector<HTMLElement>('.mission-result-review')!;
@@ -340,7 +255,27 @@ function finishWithEvidence(stageId: StageId, summary: string) {
       card.classList.remove('mission-result-with-review');
     }
     next.disabled = false;
-    next.focus({ preventScroll: true });
+    const target = nextIncomplete(activeSave);
+    const destination = stages.find(item => item.id === target);
+    if (!adminUnlocked && destination && stageIsOpen(activeSave, destination.id)) {
+      const go = document.createElement('button');
+      go.id = 'world-next-stage';
+      go.type = 'button';
+      go.className = 'button button-primary';
+      go.textContent = '다음 미션 · ' + destination.title + ' →';
+      go.addEventListener('click', () => {
+        close();
+        villageCelebration = undefined;
+        navigate(destination.id);
+      }, { once: true });
+      next.className = 'button button-secondary';
+      next.textContent = '마을 지도 · 악당 퇴치';
+      next.after(go);
+      go.focus({ preventScroll: true });
+    } else {
+      if (!adminUnlocked && firstCompletion) next.textContent = '마을로 돌아가 결말 보기 →';
+      next.focus({ preventScroll: true });
+    }
   };
   if (task && record) {
     mountMissionReview(review, task, record, correct => {
@@ -409,7 +344,7 @@ let backNavigation = false;
 window.addEventListener('popstate', event => {
   const page = (event.state as { page?: PageId } | null)?.page;
   if (!page || page === viewPage) return;
-  closeWorkshopReview?.();
+  closeWorkshopReview?.(); closeWorkshopReview = null;
   closeMissionResult?.();
   // Modals with global listeners or media listen for modal-dismiss and tear themselves down first.
   document.querySelectorAll('.modal-layer').forEach(node => { node.dispatchEvent(new Event('modal-dismiss')); node.remove(); }); app.inert = false;
@@ -620,10 +555,10 @@ function render() {
   const entered = stages.find(item => item.id === viewPage);
   // Came back (or reloaded) with the questions still open: resume them before anything else.
   if (entered && !adminUnlocked && save.pendingStage?.id === entered.id && !save.completed.includes(entered.id)) { missionCardShown.add(entered.id);
-    if (entered.id === 'workshop') finishWorkshopWithEvidence('workshop', save.pendingStage.summary);
-    else finishWithEvidence(entered.id, save.pendingStage.summary); }
+    finishWithEvidence(entered.id, save.pendingStage.summary); }
   else if (entered && !missionCardShown.has(entered.id)) { missionCardShown.add(entered.id); openMissionCard(entered.id); }
-  if (entered) watchFinish(screen, entered.id);
+  // The workshop and the core have their own next action, before the mission is complete.
+  if (entered && entered.id !== 'workshop' && entered.id !== 'rescue') watchFinish(screen, entered.id);
 }
 
 /* The stage's own finish button is hidden; when it unlocks, a centred "다 했어요!" popup offers the same action. */
@@ -635,7 +570,7 @@ function watchFinish(screen: HTMLElement, stageId: StageId) {
   // After 「조금 더 실험할래요」 the save button sits at the right end of the bottom panel; the top strip belongs to the tool bag.
   const ready = () => {
     button.classList.add('is-ready');
-    screen.querySelectorAll('.instrument-dock, .workshop-design-dock').forEach(dock => {
+    screen.querySelectorAll('.instrument-dock').forEach(dock => {
       if (dock.querySelector('.stage-finish-dock')) return;
       const proxy = document.createElement('button');
       proxy.type = 'button'; proxy.className = 'button button-primary stage-finish-dock'; proxy.textContent = button.textContent; proxy.disabled = button.disabled;
