@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   play:
-    if: github.event.before == '9348b8097b6bbd8094d426d3a415022026f85649' && github.repository == 'yelmovie/udangtang-force-lab'
+    if: github.event.before == '80fc904de6d027dca13f78bb95f7fddf7bfaf322' && github.repository == 'yelmovie/udangtang-force-lab'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -146,7 +146,7 @@ jobs:
           await tap('[data-value="80"]');log.wrong=[await prog(1),await btn('#spring-next','다시 보기')];await tap('#spring-next');
           await tap('[data-value="85"]');log.two=[await prog(2),await btn('#spring-next','아래에서')];await tap('#spring-next');await tap('[data-value="75"]');
           log.three=[await prog(3),await btn('#spring-finish','미션 완료하기')];await result('#spring-finish');log.exit.workshop=true;const ena=async s=>loc(s+':visible:enabled').waitFor();await tap('#mission-start');await ena('[data-tool=lever]');const choose=async s=>{await ena(s);const b=await box(s);check(b[4],s+' outside '+b);await tap(s)};
-          const run=async (dialog=false)=>{await choose('[data-tap-run]:visible');if(dialog)await loc('dialog[open] [data-finding]').waitFor();else await ena('.workshop-drawer [data-tool=lever]')};
+          const run=async (dialog=false)=>{await choose('[data-tap-run]:visible');if(dialog)await loc('dialog[open] [data-finding]:visible, dialog[open] #workshop-record-close:visible').waitFor();else await ena('.workshop-drawer [data-tool=lever]')};
           const advance=async()=>{await choose('.workshop-shortcut')};
           log.seq=[];await run();
           for(let i=0;i<5;i++){
