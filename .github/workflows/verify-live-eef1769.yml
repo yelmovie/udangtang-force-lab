@@ -1,11 +1,11 @@
-name: Check 3D missions on the live tablet build
+name: Play 3D missions with Chrome and a virtual display
 on:
   push:
     branches: ['qa/force-focus-eef1769']
 permissions: {}
 jobs:
   play:
-    if: github.event.before == '9d4b4d2e3cb837218415030c30704fc73f2695ac' && github.repository == 'yelmovie/udangtang-force-lab'
+    if: github.event.before == '9348b8097b6bbd8094d426d3a415022026f85649' && github.repository == 'yelmovie/udangtang-force-lab'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -15,7 +15,8 @@ jobs:
           export CHROME_BIN=$(command -v google-chrome)
           "$CHROME_BIN" --version
           npm install --no-save --ignore-scripts --no-fund --no-audit playwright-core@1.56.1
-          node <<'JS'
+          export LIBGL_ALWAYS_SOFTWARE=1
+          cat > play.cjs <<'JS'
           const { chromium } = require('playwright-core');
           const testApp = async(page)=>{
           const b=page.context().browser(), url="https://udangtang-force-lab.yelsam.workers.dev", key='udangtang-force-lab-save-v1', problems=[], log={};
@@ -237,7 +238,19 @@ jobs:
           }
           );return {log,problems}}catch(e){return {error:String(e).slice(0,480),body:(await tx('body')).slice(-520),log,problems}}finally{await c.close()}};
           (async () => {
-            const browser = await chromium.launch({executablePath: process.env.CHROME_BIN,headless:true});
+            let browser;
+            for (const args of [['--use-gl=angle','--use-angle=gl'],['--use-gl=angle','--use-angle=swiftshader'],[]]){
+              try {
+                const check=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:false,args});
+                const page=await check.newPage();
+                const ok=await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
+                console.log('WEBGL2',args,ok);
+                await page.close();
+                if(ok){browser=check;break}
+                await check.close()
+              }catch(e){console.log('BROWSER INIT',e.message.slice(0,140))}
+            }
+            if(!browser)throw Error('No 3D context on the test host');
             try {
               const page = await browser.newPage();
               const result = await testApp(page);
@@ -246,3 +259,4 @@ jobs:
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
+          xvfb-run -a node play.cjs
