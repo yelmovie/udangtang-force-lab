@@ -245,7 +245,7 @@ function finishWithEvidence(stageId: StageId, summary: string) {
     if (!adminUnlocked) modal.querySelector('#world-status')!.textContent = `✓ ${save.completed.length}/5 완료`;
     syncConceptButton(reward.querySelector('.world-concept')!, stageId, true);
     reward.hidden = false;
-    playVoiceLine(`npc-dialogue/${stageId}-discovery`);
+    if (adminUnlocked) playVoiceLine(`npc-dialogue/${stageId}-discovery`);
     back.hidden = true;
     if (task) {
       reward.querySelector('.focus-takeaway')!.textContent = review.querySelector('.mission-review-feedback')!.textContent;
@@ -275,6 +275,7 @@ function finishWithEvidence(stageId: StageId, summary: string) {
       if (!adminUnlocked && firstCompletion) next.textContent = '결말 보기 →';
       next.focus({ preventScroll: true });
     }
+    if (!adminUnlocked) openConceptClip(stageId, true);
   };
   if (task && record) {
     review.hidden = false; back.hidden = false;

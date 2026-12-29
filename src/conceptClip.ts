@@ -54,12 +54,12 @@ export function syncConceptButton(host: Element, stage: ConceptStage, show: bool
   button.type = 'button';
   button.className = 'button button-secondary concept-clip-button';
   button.dataset.concept = stage;
-  button.innerHTML = `<span class="concept-clip-icon" aria-hidden="true">▶</span><span>${host.classList.contains('world-concept') ? '개념 영상' : '왜 그럴까? 영상으로 보기'}</span>`;
+  button.innerHTML = `<span class="concept-clip-icon" aria-hidden="true">▶</span><span>${host.classList.contains('world-concept') ? '개념 영상 다시 보기' : '왜 그럴까? 영상으로 보기'}</span>`;
   button.addEventListener('click', () => openConceptClip(stage));
   host.insertBefore(button, before && before.parentNode === host ? before : null);
 }
 
-export function openConceptClip(stage: ConceptStage): void {
+export function openConceptClip(stage: ConceptStage, afterMission = false): void {
   if (document.querySelector('.concept-layer')) return;
   const clip = clips[stage];
   const terms: Record<ConceptStage, string[]> = { cargo:['똑같은 힘','같은 힘','같은 시간','가벼운 상자'], balance:['받침점','거리','무게','수평'], scale:['영점','0','80 g'], workshop:['빗면','힘','받침점'], rescue:['힘의 증거','같은 작은 힘','가파른 길','완만한 길'] };
@@ -75,7 +75,7 @@ export function openConceptClip(stage: ConceptStage): void {
   layer.innerHTML = `<div class="modal-card concept-card" role="dialog" aria-modal="true" aria-labelledby="concept-title" aria-describedby="concept-caption">
     <div class="concept-topbar">
       <div class="concept-heading"><p class="eyebrow">왜 그럴까?</p><h2 id="concept-title">${clip.title}</h2></div>
-      <div class="concept-actions"><button type="button" class="button button-secondary" data-concept-action="replay" hidden>↺ 다시 보기</button><button type="button" class="button button-primary" data-concept-action="close">닫기</button></div>
+      <div class="concept-actions"><button type="button" class="button button-secondary" data-concept-action="replay" hidden>↺ 다시 보기</button><button type="button" class="button button-primary" data-concept-action="close">건너뛰기</button></div>
     </div>
     <div class="concept-video-wrap">
       <video class="concept-video" muted playsinline preload="auto" poster="${asset(stage, 'webp')}" aria-label="${clip.title} 설명 영상, 자막 있음, 소리 없음"></video>
@@ -138,6 +138,7 @@ export function openConceptClip(stage: ConceptStage): void {
   };
   const setPlaying = (playing: boolean) => card.classList.toggle('is-playing', playing);
   const play = () => {
+    closeButton.textContent = '건너뛰기';
     endFrame.hidden = true;
     void video.play().then(() => { playButton.hidden = true; }).catch(() => {
       if (closed || failed) return;
@@ -162,13 +163,15 @@ export function openConceptClip(stage: ConceptStage): void {
   // The film rests on its last frame, which still carries the last burned caption.
   const onEnded = () => {
     setPlaying(false);
+    if (afterMission) { close(); return; }
+    closeButton.textContent = '닫기';
     showCue(clip.cues.length - 1);
     replayButton.hidden = false;
     replayButton.focus();
   };
   const onMeta = () => {
     window.clearTimeout(timer);
-    if (reduced) { playButton.hidden = false; playButton.focus(); } else play();
+    if (reduced && !afterMission) { playButton.hidden = false; playButton.focus(); } else play();
   };
   const onPause = () => { if (!holding && !video.ended && !video.seeking && !closed && !failed) { playButton.hidden = false; setPlaying(false); } };
   const timer = window.setTimeout(() => { if (video.readyState < 1) fallback(); }, 6000);
