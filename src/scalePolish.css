@@ -227,3 +227,30 @@
 .scale-screen .spring-verdict { margin:6px 0 0; padding:8px 12px; border-radius:12px; background:#eaf8e6; color:#145a37; font-size:20px; font-weight:800; line-height:1.4; word-break:keep-all; }
 .scale-screen .spring-verdict[hidden], .scale-screen #spring-finish[hidden] { display:none; }
 .scale-screen #spring-finish { min-height:52px; font-size:20px; }
+
+/* After the fake-part request the single next action replaces the passive caption below the scale. */
+.scale-screen.has-scale-next .scale-difference,
+#app .scale-screen.has-scale-next .stage-finish-dock,
+.scale-screen #spring-next[hidden],
+.scale-screen #spring-reads[hidden] { display:none; }
+.scale-screen:not([data-spring]) .scale-field > .scale-comparison {
+  position:absolute; z-index:6; bottom:10px; left:50%; transform:translateX(-50%);
+  background:#fffcf1; border:2px solid #c6a161; border-radius:18px; padding:6px 9px 9px 14px;
+  box-shadow:0 4px 0 #67482938; width:max-content; max-width:94%;
+}
+.scale-screen .scale-next-step { width:auto; }
+.scale-screen .scale-next-step .scale-request-from { font-size:clamp(18px,1.3vw,22px); }
+#app .instrument-screen.scale-screen.has-scale-next .scale-field > :is(.scale-body,.scale-basket) {
+  margin-bottom:40px;
+  --device-width:clamp(240px, min(46vw, 62vh, calc((100cqh - 114px) * 1.22)), 560px);
+}
+.scale-screen .spring-lab[data-step] .spring-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.scale-screen .spring-lab[data-step] .spring-row button { min-width:0; padding-inline:4px; word-break:keep-all; }
+.scale-screen .spring-lab[data-step] .spring-ask button[aria-pressed="true"]:not(.is-seen,.is-look) { background:#d7f3ee; border-color:#21776e; }
+#app .scale-screen :is(.scale-next-step .button, #spring-next, #spring-finish) {
+  min-height:56px; padding:10px clamp(18px,2.3vw,38px); font-size:clamp(21px,1.6vw,26px); font-weight:900;
+  line-height:1.2; color:#442600; border:2px solid #b76913; border-radius:15px;
+  background:linear-gradient(#ffdf78,#ffbd3c); box-shadow:0 4px 0 #9b570b; word-break:keep-all;
+}
+#app .scale-screen :is(.scale-next-step .button, #spring-next, #spring-finish):active { box-shadow:0 1px 0 #9b570b; transform:translateY(3px); }
+#app .scale-screen.has-scale-next #scale-phase { word-break:keep-all; text-wrap:balance; }

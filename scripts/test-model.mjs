@@ -94,6 +94,20 @@ test('spring scale: zero screw, eye level and saved readings behave as the inqui
   localStorage.setItem(state.SAVE_KEY, JSON.stringify(state.freshSave()));
   assert.equal('springReads' in state.readSave().scale, false, 'old saves gain no spring field');
 });
+test('spring check guides a front-first reading, a pause, a wrong answer and the last remaining view', () => {
+  const read = eye => ({object:'orange', zeroed:true, eye, value:scaleModel.springReading('orange',eye,0), offset:0});
+  const step = (reads, guess = null, pending = null, locked = false) => scaleModel.springCheckAction(reads, guess, pending, locked);
+  assert.deepEqual(step([]), {kind:'guess'});
+  assert.deepEqual(step([], 'level', 'level'), {kind:'answer', eye:'level'});
+  const first = [read('level')];
+  assert.deepEqual(step(first, 'level'), {kind:'next', eye:'above'});
+  assert.deepEqual(step(first), {kind:'next', eye:'above'}, 'a saved view skips the initial prediction');
+  assert.deepEqual(step(first, 'level', 'below', true), {kind:'retry', eye:'below'});
+  const two = [...first, read('below')];
+  assert.deepEqual(step(two, 'level', 'below'), {kind:'next', eye:'above'}, 'reviewing a saved view cannot stall progress');
+  assert.deepEqual(step([...two,read('above')]), {kind:'finish'});
+  assert.deepEqual(step([{...read('level'), object:'blue'}]), {kind:'guess'});
+});
 test('spring scale final check requires all three zeroed apple readings and resumes the remaining eye levels', () => {
   const reading = (eye, object = 'orange', zeroed = true) => ({ object, eye, zeroed, offset: zeroed ? 0 : 10, value: scaleModel.springReading(object, eye, zeroed ? 0 : 10) });
   const above = reading('above'), level = reading('level'), below = reading('below');

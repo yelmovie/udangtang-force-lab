@@ -125,6 +125,14 @@ export function springDone(reads: readonly SpringRead[] | undefined): boolean {
 export function springCheckRemaining(reads: readonly SpringRead[] | undefined): EyeLevel[] {
   return (['above', 'level', 'below'] as const).filter(eye => !reads?.some(r => r.object === 'orange' && r.zeroed && r.eye === eye));
 }
+/** A recorded view is enough to resume, even when a reload has cleared the session's prediction. */
+export function springCheckAction(reads: readonly SpringRead[] | undefined, guess: EyeLevel | null, pending: EyeLevel | null, locked: boolean) {
+  const left = springCheckRemaining(reads);
+  if (!left.length) return { kind: 'finish' } as const;
+  if (!guess && left.length === 3) return { kind: 'guess' } as const;
+  if (pending && left.includes(pending)) return { kind: locked ? 'retry' : 'answer', eye: pending } as const;
+  return { kind: 'next', eye: left[0] } as const;
+}
 /** A reading from above or below is kept as a comparison, never marked wrong. */
 export function springHint(reads: readonly SpringRead[], read: SpringRead): string {
   const level = reads.find(r => r.object === read.object && r.eye === 'level' && r.zeroed === read.zeroed && r.offset === read.offset);

@@ -5,7 +5,7 @@ import { scaleParts, targetWeight } from '../data';
 import { mountCompanion } from '../sprites';
 import { mountCorgiHint } from '../corgiHint';
 import { missionProgressMarkup, setMissionProgress } from '../missionProgress';
-import { scaleActivityMeasurements, scaleExplorationReady, comparisonParts, emptyScaleReading, fakeDiscoveryText, fakeHint, fakeLabels, fakeLayout, fakeRequestComplete, fakeRounds, fakeSummary, judgeFakePick, nextFakeRound, recordFakePick, recordScaleRun, scaleComparison, scaleConclusion, recordSpringRead, springDone, springCheckRemaining, springEyeLabels, springHint, springObjects, springParallax, springReading, springStartOffset, springSummary, turnSpringScrew, type EyeLevel, type FakeMeasurement, type SpringRead } from '../scaleModel';
+import { scaleActivityMeasurements, scaleExplorationReady, comparisonParts, emptyScaleReading, fakeDiscoveryText, fakeHint, fakeLabels, fakeLayout, fakeRequestComplete, fakeRounds, fakeSummary, judgeFakePick, nextFakeRound, recordFakePick, recordScaleRun, scaleComparison, scaleConclusion, recordSpringRead, springDone, springCheckAction, springCheckRemaining, springEyeLabels, springHint, springObjects, springParallax, springReading, springStartOffset, springSummary, turnSpringScrew, type EyeLevel, type FakeMeasurement, type SpringRead } from '../scaleModel';
 import { createChoiceLock } from '../choice-lock.js';
 import { requestOpenLabel, showRequestLetter } from '../requestLetter';
 import { predictionRecap } from '../inquiryPlan';
@@ -97,12 +97,13 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
             <div class="spring-group"><span>③ 흔들림</span><strong id="spring-swing"></strong></div>
             <div class="spring-group"><span>④ 눈높이</span><div class="spring-row spring-eye-wrap"><input type="range" id="spring-eye" min="0" max="2" step="1" value="1" aria-label="눈높이: 위, 정면, 아래"><div class="spring-eye-labels" aria-hidden="true"><span>위</span><span>정면</span><span>아래</span></div></div></div>
             <div class="spring-ask" id="spring-guess" hidden><p>어디서 보면 숫자가 가장 클까요?</p><div class="spring-row">${eyes.map(eye=>`<button type="button" data-guess="${eye}">${springEyeLabels[eye]}</button>`).join('')}</div></div>
-            <div class="spring-ask" id="spring-look" hidden><p>눈을 옮겨 바늘을 봐요</p><div class="spring-row">${eyes.map(eye=>`<button type="button" data-look="${eye}">${springEyeLabels[eye]} 보기</button>`).join('')}</div></div>
+            <div class="spring-ask" id="spring-look" hidden><p>눈높이를 바꿔 눈금을 비교해요</p><div class="spring-row">${eyes.map(eye=>`<button type="button" data-look="${eye}">${springEyeLabels[eye]} 보기</button>`).join('')}</div></div>
             <div class="spring-ask" id="spring-value" hidden><p>바늘이 가리키는 눈금은 몇 g일까요?</p><div class="spring-row">${springChoices.map(value=>`<button type="button" data-value="${value}">${value} g</button>`).join('')}</div></div>
             <button class="button button-primary" id="spring-read">⑤ 눈금 읽기</button>
             <p class="spring-verdict" id="spring-verdict" hidden></p>
-            <button class="button button-primary" id="spring-finish" hidden>미션 완료하기 →</button>
             <p class="spring-feedback" id="spring-feedback" role="status"></p>
+            <button class="button button-primary" type="button" id="spring-next" hidden></button>
+            <button class="button button-primary" type="button" id="spring-finish" hidden>미션 완료하기 →</button>
             <div class="spring-reads" id="spring-reads" aria-label="눈높이별 읽은 값"></div>
           </div>
         </div>
@@ -153,9 +154,20 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   const valueLock=createChoiceLock({pick:springChoices.map(String),look:eyes});
   const eyeReads=()=>(state.springReads??[]).filter(r=>r.object==='orange'&&r.zeroed);
   const remainingEyes=()=>springCheckRemaining(state.springReads);
+  const springAction=()=>springCheckAction(state.springReads,eyeGuess,eyePending,valueLock.locked);
   const eyeStepDone=()=>remainingEyes().length===0;
+  function springActionLabel() {
+    const action=springAction();
+    switch(action.kind) {
+      case 'guess': return '다음 · 용수철저울 눈금 읽기 →';
+      case 'next': return '다음 · '+springEyeLabels[action.eye]+' 보기 →';
+      case 'answer': return springEyeLabels[action.eye]+' 이어 읽기 →';
+      case 'retry': return springEyeLabels[action.eye]+' 다시 보기 →';
+      case 'finish': return '미션 완료하기 →';
+    }
+  }
   const springProgress=()=>`${eyes.length-remainingEyes().length}/${eyes.length}`;
-  const lastStepText=()=>`용수철저울 ${springProgress()} · 남은 눈높이: ${remainingEyes().map(eye=>springEyeLabels[eye].replace('에서','')).join('·')}`;
+  const lastStepText=()=>`${remainingEyes().map(eye=>springEyeLabels[eye].replace('에서','')).join('·')}에서 눈금을 읽어요`;
   const springStep=()=>!autoPlaying&&!context.save.completed.includes('scale')&&fakeRequestComplete(savedRecord())&&!eyeStepDone();
   function canFinish() { return scaleExplorationReady(state) && fakeRequestComplete(savedRecord()) && !springStep(); }
   const manualFinishReady=()=>!autoPlaying&&!context.save.completed.includes('scale')&&eyeStepDone()&&canFinish();
@@ -174,9 +186,9 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   function requestBar() {
     const springButton=`<button class="scale-heft" id="scale-spring-open">${springDone(state.springReads) ? '용수철저울 다시 보기' : '용수철저울도 읽어 볼까?'}</button>`;
     const challengeButton=`<button class="scale-heft${challengeOn?' is-on':''}" id="scale-challenge" aria-pressed="${challengeOn}">150 g 도전 (선택) · ${Math.min(2,comboCount())}/2</button>`;
-    const springStepBar=`<div class="scale-request"><span class="scale-request-from">마지막 확인 ${springProgress()}</span><button class="button button-primary" id="scale-spring-open">용수철저울 눈금 읽기 →</button></div>`;
+    const springStepBar=`<div class="scale-request scale-next-step"><span class="scale-request-from">눈금 읽기 ${springProgress()}</span><button class="button button-primary" id="scale-spring-open">${springActionLabel()}</button></div>`;
     if(springStep()&&!waiting&&(level===1&&scaleExplorationReady(state)||level===2&&requestDone())) return springStepBar;
-    if(manualFinishReady()&&!waiting) return '<div class="scale-request is-done"><span class="scale-request-from">탐구 완료 ✓</span><button class="button button-primary" id="scale-complete">미션 완료하기 →</button></div>';
+    if(manualFinishReady()&&!waiting) return '<div class="scale-request scale-next-step is-done"><span class="scale-request-from">눈금 읽기 3/3 ✓</span><button class="button button-primary" id="scale-complete">미션 완료하기 →</button></div>';
     if(level===1&&scaleExplorationReady(state)&&fakeRequestComplete(savedRecord())) return `<div class="scale-request is-done"><span class="scale-request-from">의뢰 완료 ✓</span><button class="scale-heft" id="scale-replay">완료한 의뢰 다시 하기</button>${challengeButton}${springButton}</div>`;
     if(level===1&&conclusionNeeded()) return `<div class="scale-request"><span class="scale-request-from">내 결론 만들기</span><button class="button button-primary" id="scale-conclude-open">기록 카드로 비교하기 →</button>${springButton}</div>`;
     if(level===1) return scaleExplorationReady(state) ? `<div class="scale-request"><span class="scale-request-from">보급소 직원의 의뢰</span><button class="button button-primary" id="scale-request-open">${requestOpenLabel} →</button>${springButton}</div>` : '';
@@ -225,7 +237,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     dialog.className='stage-popup scale-popup';
     dialog.setAttribute('aria-labelledby','scale-popup-title');
     const render=()=>{
-      dialog.innerHTML=`<div class="stage-popup-card"><button class="stage-popup-close" type="button" aria-label="닫기">×</button><p class="stage-popup-label">${label}</p><h2 id="scale-popup-title">${result ? result.title : '나의 측정 기록'}</h2><div class="stage-popup-body">${result ? `<p class="scale-pop-text">${result.text}</p>` : ''}${result?.conclude ? conclusionMarkup() : result?.records ?? recordsMarkup()}${result?.question&&(level===2||scaleExplorationReady(state)) ? questionMarkup(result.question,result.answer) : ''}</div><div class="stage-popup-actions">${waiting ? '<button class="button button-primary" data-scale-next>다음 의뢰 →</button>' : conclusionNeeded() ? '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>' : level===1&&scaleExplorationReady(state)&&!fakeRequestComplete(savedRecord()) ? `<button class="button button-primary" data-scale-request>${requestOpenLabel} →</button>` : springStep() ? `<button class="button button-primary" data-spring-step type="button">용수철저울 눈금 읽기 ${springProgress()} →</button>` : canFinish() ? `<button class="button button-primary stage-result-finish" type="button">${manualFinishReady() ? '미션 완료하기' : '비교 기록 저장'} →</button>` : '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>'}</div></div>`;
+      dialog.innerHTML=`<div class="stage-popup-card"><button class="stage-popup-close" type="button" aria-label="닫기">×</button><p class="stage-popup-label">${label}</p><h2 id="scale-popup-title">${result ? result.title : '나의 측정 기록'}</h2><div class="stage-popup-body">${result ? `<p class="scale-pop-text">${result.text}</p>` : ''}${result?.conclude ? conclusionMarkup() : result?.records ?? recordsMarkup()}${result?.question&&(level===2||scaleExplorationReady(state)) ? questionMarkup(result.question,result.answer) : ''}</div><div class="stage-popup-actions">${waiting ? '<button class="button button-primary" data-scale-next>다음 의뢰 →</button>' : conclusionNeeded() ? '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>' : level===1&&scaleExplorationReady(state)&&!fakeRequestComplete(savedRecord()) ? `<button class="button button-primary" data-scale-request>${requestOpenLabel} →</button>` : springStep() ? `<button class="button button-primary" data-spring-step type="button">${springActionLabel()}</button>` : canFinish() ? `<button class="button button-primary stage-result-finish" type="button">${manualFinishReady() ? '미션 완료하기' : '비교 기록 저장'} →</button>` : '<button class="button button-primary stage-popup-continue" type="button">계속 실험하기</button>'}</div></div>`;
     };
     render();
     dialog.addEventListener('click',event=>{
@@ -295,9 +307,17 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     setMissionProgress(root,[state.zeroed,ready,requestDone(),context.save.completed.includes('scale')||eyeStepDone()],'');
     const bar=level===1&&!ready ? `<span>모형 측정 <strong>${compared.length}/${models.length}개 완료</strong></span><span>아직 안 잰 모형 <strong>${models.filter(id=>!compared.some(run=>run.parts[0]===id)).map(shortName).join(' · ')}</strong></span>` : requestBar();
     // Re-render only on change so a focused button (의뢰 받기, 손으로 들어 보기) keeps focus.
-    if(bar!==requestMarkup) root.querySelector('#scale-comparison')!.innerHTML=requestMarkup=bar;
+    if(bar!==requestMarkup) {
+      const comparison=root.querySelector<HTMLElement>('#scale-comparison')!;
+      comparison.innerHTML=requestMarkup=bar;
+      // Keep one primary action in reach below the scale, outside the tools for optional exploration.
+      const next=!!comparison.querySelector('.scale-next-step');
+      section.classList.toggle('has-scale-next',next);
+      const parent=root.querySelector(next ? '.scale-field' : '.scale-toolbar')!;
+      if(comparison.parentElement!==parent) parent.prepend(comparison);
+    }
     // The request letter opens only through the explicit request button.
-    root.querySelector('#scale-comparison')!.setAttribute('aria-label',level===2 ? '보급소 의뢰' : '두 모형의 측정 결과');
+    root.querySelector('#scale-comparison')!.setAttribute('aria-label',section.classList.contains('has-scale-next') ? '다음 활동' : level===2 ? '보급소 의뢰' : '두 모형의 측정 결과');
     root.querySelectorAll<HTMLElement>('.scale-dock [data-level]').forEach(part=>{part.hidden=Number(part.dataset.level)!==level;});
     if(level===2) renderFakeDock();
     const items=loaded();
@@ -331,8 +351,8 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     }
     measure.disabled=busy||waiting||!items.length; finish.disabled=busy||waiting||!spring.hidden||!canFinish();
     finish.textContent=manualFinishReady() ? '미션 완료하기 →' : '비교 기록 저장 →';
-    const completeButton=root.querySelector<HTMLButtonElement>('#scale-complete');
-    if(completeButton) completeButton.disabled=busy||waiting;
+    const nextButton=root.querySelector<HTMLButtonElement>('.scale-next-step button');
+    if(nextButton) nextButton.disabled=busy||waiting;
     root.querySelector('#scale-phase')!.textContent=phaseText();
     root.querySelector('#scale-feedback')!.textContent=feedback;
     if(callout&&((callout.until==='empty'&&!items.length)||(callout.until==='part'&&items.length))) callout=null;
@@ -483,7 +503,7 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     if(requestDone()) { feedback+=` 의뢰를 모두 해결했어요! ${springStep() ? lastStepText() : '비교 기록을 저장해요'}.`; update(); return; }
     update();
   }
-  // Optional inquiry: spring scale. Screw, hung object and eye level are session play; only readings are saved.
+  // Optional exploration and the final check share the dial. Only readings persist.
   const spring=root.querySelector<HTMLElement>('#spring-lab')!;
   const section=root.querySelector<HTMLElement>('.scale-screen')!;
   let springOffset=springStartOffset, springObject='', springEye:EyeLevel='level', swinging=false, springTimer=0;
@@ -506,24 +526,40 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     spring.querySelectorAll<HTMLButtonElement>('[data-hang]').forEach(button=>{button.disabled=swinging||(button.dataset.hang||'')===springObject; button.classList.toggle('selected',!!button.dataset.hang&&button.dataset.hang===springObject);});
     spring.querySelector<HTMLButtonElement>('#spring-screw-up')!.disabled=swinging||!!springObject||springOffset<=-10;
     spring.querySelector<HTMLButtonElement>('#spring-screw-down')!.disabled=swinging||!!springObject||springOffset>=15;
-    const step=spring.dataset.step!==undefined, done=eyeStepDone();
+    const step=spring.dataset.step!==undefined, action=springAction(), done=action.kind==='finish';
     spring.querySelector<HTMLButtonElement>('#spring-read')!.disabled=swinging||!springObject;
     spring.querySelector<HTMLButtonElement>('#spring-read')!.hidden=step;
     spring.querySelector('#spring-badge')!.textContent=step ? done ? '마지막 확인 3/3 ✓' : `마지막 확인 ${springProgress()}` : springDone(reads) ? '선택 탐구 완료 ✓' : '선택 탐구';
     spring.querySelector('#spring-close')!.textContent=step&&!done ? '잠시 나가기' : '전자저울로 돌아가기';
     spring.setAttribute('aria-label',step ? '용수철저울 마지막 확인' : '용수철저울 선택 탐구');
-    spring.querySelector<HTMLElement>('#spring-guess')!.hidden=!step||!!eyeGuess||done;
-    spring.querySelector<HTMLElement>('#spring-look')!.hidden=!step||!eyeGuess&&!done;
-    spring.querySelectorAll<HTMLButtonElement>('[data-look]').forEach(button=>{ const seen=eyeReads().some(r=>r.eye===button.dataset.look); button.classList.toggle('is-seen',seen); button.classList.toggle('is-look',valueLock.locked&&button.dataset.look===eyePending); button.setAttribute('aria-pressed',String(button.dataset.look===springEye&&(seen||button.dataset.look===eyePending))); });
-    spring.querySelector<HTMLElement>('#spring-value')!.hidden=!step||done||!eyePending||eyeReads().some(r=>r.eye===eyePending);
+    spring.querySelector<HTMLElement>('#spring-guess')!.hidden=!step||action.kind!=='guess';
+    spring.querySelector<HTMLElement>('#spring-look')!.hidden=!step||action.kind==='guess';
+    spring.querySelectorAll<HTMLButtonElement>('[data-look]').forEach(button=>{
+      const eye=button.dataset.look as EyeLevel, read=eyeReads().find(r=>r.eye===eye);
+      button.textContent=springEyeLabels[eye]+(read ? ' '+read.value+' g' : ' 보기');
+      button.classList.toggle('is-seen',!!read);
+      button.classList.toggle('is-look',action.kind==='retry'&&eye===action.eye);
+      button.setAttribute('aria-pressed',String(eye===springEye));
+    });
+    spring.querySelector<HTMLElement>('#spring-value')!.hidden=!step||action.kind!=='answer';
+    if(action.kind==='answer') spring.querySelector('#spring-value p')!.textContent=springEyeLabels[action.eye]+' 본 눈금은 몇 g일까요?';
+    const next=spring.querySelector<HTMLButtonElement>('#spring-next')!;
+    next.hidden=!step||(action.kind!=='next'&&action.kind!=='retry');
+    next.textContent=next.hidden ? '' : springActionLabel();
     spring.querySelectorAll<HTMLButtonElement>('[data-value]').forEach(button=>{ button.disabled=valueLock.locked; });
-    spring.querySelector('#spring-steps')!.textContent=step ? '예상하기 → 위·정면·아래에서 보기 → 비교하기' : '영점 나사 → 물체 걸기 → 멈출 때까지 기다리기 → 정면에서 읽기';
+    spring.querySelector('#spring-steps')!.textContent=step ? '위·정면·아래에서 한 번씩 눈금을 읽어요.' : '영점 나사 → 물체 걸기 → 멈출 때까지 기다리기 → 정면에서 읽기';
     const top=eyeReads().reduce<SpringRead|null>((a,r)=>!a||r.value>a.value ? r : a,null);
     const verdict=spring.querySelector<HTMLElement>('#spring-verdict')!;
     verdict.hidden=!step||!done||!top;
-    if(top) verdict.innerHTML=`${eyeGuess ? `내 예상 <b>${springEyeLabels[eyeGuess]}</b> · ` : ''}읽어 보니 <b>${springEyeLabels[top.eye]} ${top.value} g</b>이 가장 커요. 바른 값은 정면에서 읽은 <b>${eyeReads().find(r=>r.eye==='level')?.value} g</b>이에요.`;
+    if(step&&done&&top) {
+      const front=eyeReads().find(r=>r.eye==='level')!;
+      verdict.innerHTML=`${springEyeLabels[top.eye]} 보면 <b>${top.value} g</b>으로 가장 크게 보여요.<br>사과 모형의 무게는 정면에서 읽은 <b>${front.value} g</b>이에요.`;
+    }
     spring.querySelector<HTMLButtonElement>('#spring-finish')!.hidden=!step||!done;
-    spring.querySelector('#spring-feedback')!.textContent=springFeedback;
+    spring.querySelector('#spring-feedback')!.textContent=step&&done&&eyeGuess
+      ? springEyeLabels[eyeGuess]+' 가장 크게 보일 거라고 예상했어요.' : springFeedback;
+    // The three view buttons already show the recorded values in the guided check.
+    spring.querySelector<HTMLElement>('#spring-reads')!.hidden=step;
     spring.querySelector('#spring-reads')!.innerHTML=reads.slice().reverse().map(r=>`<span class="spring-read${r.eye==='level'&&r.zeroed?' is-level':''}">${props[r.object].name.replace(' 모형','')} · ${springEyeLabels[r.eye]} <strong>${r.value} g</strong>${r.zeroed?'':' · 영점 전'}</span>`).join('')||'<span class="spring-read">눈높이를 바꿔 가며 읽은 값이 여기에 남아요.</span>';
   }
   function swingPointer() {
@@ -533,38 +569,50 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     springTimer=window.setTimeout(()=>{ if(!active) return; swinging=false; springFeedback=springObject ? '바늘이 멈췄어요. 눈높이를 정면에 맞추고 눈금을 읽어요.' : '빈 고리예요. 바늘이 0인지 확인해요.'; renderSpring(); },reducedMotion()?1:1400);
   }
   function openSpring() {
-    if(springStep()&&spring.dataset.step===undefined) {
+    section.dataset.spring='open'; spring.hidden=false; finish.disabled=true;
+    basket.inert=true; root.querySelector<HTMLElement>('.scale-body')!.inert=true;
+    if(springStep()) {
       spring.dataset.step=''; springOffset=0; springObject='orange'; springEye='level';
-      springFeedback=`${lastStepText()}. 예상하고 남은 눈높이의 눈금을 골라요.`;
+      const action=springAction();
+      if(action.kind==='next'||action.kind==='answer'||action.kind==='retry') {
+        lookSpring(action.eye);
+        return;
+      }
+      springFeedback='먼저 예상해 보고 눈금을 확인해요.';
     }
-    section.dataset.spring='open'; spring.hidden=false; finish.disabled=true; context.sound(620); renderSpring();
-    const nextStep=spring.dataset.step===undefined ? '#spring-close' : eyeStepDone() ? '#spring-finish' : eyeGuess ? `[data-look="${remainingEyes()[0]}"]` : '[data-guess]';
-    spring.querySelector<HTMLElement>(nextStep)!.focus({preventScroll:true});
+    context.sound(620); renderSpring();
+    spring.querySelector<HTMLElement>(spring.dataset.step===undefined ? '#spring-close' : '[data-guess]')!.focus({preventScroll:true});
   }
   function closeSpring() {
-    clearTimeout(springTimer); swinging=false; delete section.dataset.spring; spring.hidden=true; update();
-    root.querySelector<HTMLElement>('#scale-phase')!.focus({preventScroll:true});
+    clearTimeout(springTimer); swinging=false; delete section.dataset.spring; spring.hidden=true;
+    basket.inert=false; root.querySelector<HTMLElement>('.scale-body')!.inert=false; update();
+    (root.querySelector<HTMLElement>('.scale-next-step button')??root.querySelector<HTMLElement>('#scale-phase')!).focus({preventScroll:true});
   }
   spring.addEventListener('click',event=>{
     const button=(event.target as Element).closest<HTMLButtonElement>('button');
     if(!button||button.disabled) return;
     if(button.id==='spring-close') { closeSpring(); return; }
     if(button.dataset.guess) {
-      eyeGuess=button.dataset.guess as EyeLevel; context.sound(520);
-      springFeedback=`내 예상: ${springEyeLabels[eyeGuess]}. 세 번 봐요.`;
-      renderSpring(); spring.querySelector<HTMLElement>('[data-look]')!.focus({preventScroll:true}); return;
+      eyeGuess=button.dataset.guess as EyeLevel;
+      lookSpring(eyeGuess); return;
+    }
+    if(button.id==='spring-next') {
+      const action=springAction();
+      if(action.kind==='next'||action.kind==='retry') lookSpring(action.eye);
+      return;
     }
     if(button.dataset.look) {
-      springEye=button.dataset.look as EyeLevel;
-      if(spring.dataset.step===undefined) { readSpring(); return; }
-      lookSpring(); return;
+      lookSpring(button.dataset.look as EyeLevel); return;
     }
     if(button.dataset.value&&eyePending) {
-      const value=Number(button.dataset.value), label=`「${springEyeLabels[eyePending]} 보기」`;
+      const value=Number(button.dataset.value);
       const result=valueLock.press(button.dataset.value,{missed:value!==springReading(springObject,eyePending,springOffset)});
       // Picking the front value from above or below is the usual trap: name it once the front value is read, without naming the answer.
       const front=eyePending!=='level'&&value===springReading(springObject,'level',springOffset)&&eyeReads().some(r=>r.eye==='level');
-      if(result==='lock') { springFeedback=front ? `${value} g은 정면에서 읽은 값이에요. ${label}를 다시 눌러 바늘 끝 눈금을 찾아요.` : `${value} g이 아니에요. ${label}를 다시 눌러 바늘을 봐요.`; context.sound(340); renderSpring(); spring.querySelector<HTMLElement>(`[data-look="${eyePending}"]`)!.focus({preventScroll:true}); return; }
+      if(result==='lock') {
+        springFeedback=(front ? value+' g은 정면에서 읽은 값이에요. ' : '')+'바늘 끝이 닿은 눈금을 다시 봐요.';
+        context.sound(340); renderSpring(); spring.querySelector<HTMLElement>('#spring-next')!.focus({preventScroll:true}); return;
+      }
       if(result==='block') return;
       springEye=eyePending; eyePending=null; readSpring(); return;
     }
@@ -582,22 +630,25 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
     if(button.id==='spring-read') readSpring();
   },{signal:events.signal});
   /** Last check: show the dial from this eye; the number is named only after the student picks it. */
-  function lookSpring() {
+  function lookSpring(eye:EyeLevel) {
+    springEye=eye;
     const seen=eyeReads().find(r=>r.eye===springEye);
     eyePending=seen ? null : springEye;
     const opened=valueLock.press(springEye)==='open';
     springFeedback=seen ? `${springEyeLabels[springEye]} 보면 ${seen.value} g이었어요.` : opened ? '다시 봤어요. 바늘이 가리키는 눈금을 골라요.' : `${springEyeLabels[springEye]} 보고 있어요. 바늘이 가리키는 눈금을 골라요.`;
     context.sound(470); renderSpring();
+    if(!seen) spring.querySelector<HTMLElement>('[data-value]')!.focus({preventScroll:true});
   }
   function readSpring() {
     {
       const read={object:springObject,eye:springEye,value:springReading(springObject,springEye,springOffset),zeroed:springOffset===0,offset:springOffset};
       state.springReads=recordSpringRead(state.springReads??[],read);
       springFeedback=springHint(state.springReads,read);
-      if(spring.dataset.step!==undefined) { const left=remainingEyes(); springFeedback=left.length ? `${springEyeLabels[read.eye]} ${read.value} g. ${lastStepText()}` : '세 눈높이에서 다 읽었어요! 미션 완료하기를 눌러요.'; }
+      const guided=spring.dataset.step!==undefined;
+      if(guided) springFeedback=eyeStepDone() ? '세 눈높이에서 모두 읽었어요!' : springEyeLabels[read.eye]+' 읽은 '+read.value+' g을 기록했어요.';
       companion.setMood(read.eye==='level'&&read.zeroed ? 'success' : 'observe'); context.commit(); context.sound(read.eye==='level'&&read.zeroed ? 730 : 520); renderSpring();
-      if(spring.dataset.step!==undefined&&eyeStepDone()) spring.querySelector<HTMLElement>('#spring-finish')!.focus();
-      animate(spring.querySelector('#spring-reads .spring-read'),[{transform:'scale(1.08)'},{transform:'scale(1)'}],320);
+      if(guided) spring.querySelector<HTMLElement>(eyeStepDone() ? '#spring-finish' : '#spring-next')!.focus({preventScroll:true});
+      animate(spring.querySelector(guided ? '[data-look="'+read.eye+'"]' : '#spring-reads .spring-read'),[{transform:'scale(1.08)'},{transform:'scale(1)'}],320);
     }
   }
   spring.querySelector('#spring-eye')!.addEventListener('input',event=>{
@@ -680,6 +731,8 @@ export function mountScale(root: HTMLElement, context: AppContext): () => void {
   }
   root.addEventListener('pointerdown',event=>{
     if(busy||waiting||event.button!==0||drag)return;
+    // A fresh press is not the trailing click generated for the previous card.
+    suppressClickUntil=0;
     const source=(event.target as Element).closest<HTMLButtonElement>('[data-part],[data-remove]');
     if(!source||source.disabled)return;
     drag={pointer:event.pointerId,source,id:source.dataset.part??source.dataset.remove!,fromBasket:!!source.dataset.remove,x:event.clientX,y:event.clientY,moved:false,ghost:null};
