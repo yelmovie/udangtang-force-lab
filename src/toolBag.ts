@@ -19,7 +19,7 @@ export function toolCardFront(card: ToolCard): string {
 
 /** Small card for the result window: flips once on first completion (static with reduced motion). */
 export function toolCardRevealMarkup(card: ToolCard): string {
-  return `<div class="toolcard-reveal"><div class="toolcard-flip" aria-hidden="true"><div class="toolcard-flip-inner"><div class="toolcard-face toolcard-back">?</div><div class="toolcard-face toolcard-face-front" style="--card-color:${color(card.stage)}">${toolCardIcon(card.stage)}</div></div></div><div class="toolcard-reveal-text"><strong>새 도구 카드를 받았어요!</strong><span class="toolcard-reveal-name">${card.name}</span>${card.record ? `<small>${escapeHtml(card.record)}</small>` : ''}</div></div>`;
+  return `<div class="toolcard-reveal"><div class="toolcard-flip" aria-hidden="true"><div class="toolcard-flip-inner"><div class="toolcard-face toolcard-back">?</div><div class="toolcard-face toolcard-face-front" style="--card-color:${color(card.stage)}">${toolCardIcon(card.stage)}</div></div></div><div class="toolcard-reveal-text"><strong>카드 획득!</strong><span class="toolcard-reveal-name">${card.name}</span></div></div>`;
 }
 
 /** Row of earned cards for the complete screen; each opens the bag on that card. */

@@ -1,4 +1,3 @@
-// 미션 시작 카드: 이번 미션에서 알아볼 것 + 실험 전 처음 생각(선택) + 실험 시작. main.ts에서 그대로 옮김(2026-11-19, 문구·동작 변경 없음).
 import { stages, type StageId } from './data';
 import type { SaveData } from './state';
 import { inquiryPlans } from './inquiryPlan';
@@ -15,14 +14,7 @@ export type MissionCardHost = {
   render(): void;
 };
 
-const missionLearn: Record<StageId, string> = {
-  cargo: '무거운 상자와 가벼운 상자를 밀고 당길 때 달라지는 점',
-  balance: '수평대에서 어느 쪽이 더 무거운지 알아내는 법',
-  scale: '겉모습으로 헷갈리는 무게를 저울로 비교해요.',
-  workshop: '지레와 빗면을 쓰면 필요한 힘이 어떻게 달라지는지',
-  rescue: '배운 방법으로 배터리 코어를 옮겨 중앙 장치에 다시 끼우기',
-};
-/** Experiment done, questions open: a card that only leads to the questions (or back to the experiment). */
+// Predictions remain optional and are never graded.
 export function openMissionCard(stageId: StageId, host: MissionCardHost) {
   const { app, tone } = host;
   const stage = stages.find(item => item.id === stageId)!;
@@ -30,17 +22,15 @@ export function openMissionCard(stageId: StageId, host: MissionCardHost) {
   const activeSave = host.activeSave();
   let selected = activeSave.inquiryPlans?.[stageId] ?? '';
   const modal = document.createElement('div');
-  modal.className = 'modal-layer story-layer';
+  modal.className = 'modal-layer story-layer focus-layer';
   const appWasInert = app.inert; app.inert = true;
-  modal.innerHTML = `<div class="modal-card mission-card" role="dialog" aria-modal="true" aria-labelledby="mission-title">
-
-    <p class="eyebrow">MISSION 0${stage.mission} · ${stage.concept}</p>
-    <h2 id="mission-title">${stage.title}</h2>
-    <p class="mission-purpose">${missionLearn[stageId]}</p>
-
-    <section class="mission-prediction question-zone" aria-labelledby="mission-question"><span class="question-label">실험 전 처음 생각 (선택)</span><h3 class="question-prompt" id="mission-question">${plan.prompt}</h3><div class="mission-answer-grid" style="--answer-count:${plan.choices.length}">${plan.choices.map((choice,index) => `<button type="button" data-plan="${choice.id}" aria-pressed="${selected === choice.id}"><span class="answer-number" aria-hidden="true">${index+1}</span><span>${choice.label}</span></button>`).join('')}</div></section>
-
-    <p class="mission-orientation" role="status">시작하기 전에 태블릿을 가로로 돌려요. 고른 처음 생각은 그대로 있어요.</p>
+  modal.innerHTML = `<div class="modal-card mission-card focus-panel" role="dialog" aria-modal="true" aria-labelledby="mission-title mission-question">
+    <h2 id="mission-title" class="focus-tag">${stage.mission} · ${stage.title}</h2>
+    <section class="focus-quiz" aria-labelledby="mission-question">
+      <h3 class="focus-prompt" id="mission-question">${plan.prompt}</h3>
+      <div class="focus-choices" aria-label="내 예상 (선택)" role="group" style="--answer-count:${plan.choices.length}">${plan.choices.map(choice => `<button type="button" data-plan="${choice.id}" aria-pressed="${selected === choice.id}">${choice.label}</button>`).join('')}</div>
+    </section>
+    <p class="mission-orientation" role="status">가로로 돌리면 시작할 수 있어요.</p>
     <button class="button button-primary" id="mission-start">${stageId === 'rescue' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '3D 운반 게임 시작' : '실험 시작'} →</button>
   </div>`;
   const start = modal.querySelector<HTMLButtonElement>('#mission-start')!;

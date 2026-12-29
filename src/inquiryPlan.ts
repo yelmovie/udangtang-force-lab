@@ -11,28 +11,28 @@ export type InquiryPlans = Partial<Record<StageId, string>>;
 export const inquiryPlans: Record<StageId, InquiryPlan> = {
   cargo: {
     prompt: '같은 힘으로 같은 시간 동안 밀면 어느 상자가 더 멀리 갈까?',
-    choices: [{ id: 'light', label: '부품 1개 상자' }, { id: 'heavy', label: '부품 5개 상자' }, { id: 'same', label: '똑같이 갈 것 같아' }],
+    choices: [{ id: 'light', label: '부품 1개 상자' }, { id: 'heavy', label: '부품 5개 상자' }, { id: 'same', label: '같은 거리' }],
     observation: '부품 수만 바꾸고 같은 힘·시간으로 움직인 자국을 비교해 봐.',
     expected: 'light',
     result: '같은 힘으로 같은 시간 동안 밀었더니 부품 1개 상자가 더 멀리 갔어.',
   },
   balance: {
     prompt: '크기가 같은 나무 블록과 금속 블록, 무게도 같을까?',
-    choices: [{ id: 'same', label: '무게도 같을 것 같아' }, { id: 'different', label: '무게는 다를 것 같아' }],
+    choices: [{ id: 'same', label: '같아' }, { id: 'different', label: '달라' }],
     observation: '두 블록을 받침점에서 같은 거리에 놓고 내려가는 쪽을 살펴봐.',
     expected: 'different',
     result: '크기가 같아도 금속 블록 쪽이 내려갔어. 겉모습만으로는 무게를 알 수 없었어.',
   },
   scale: {
     prompt: '사과 모형과 책 모형, 어느 쪽이 더 무거울까?',
-    choices: [{ id: 'apple', label: '사과 모형' }, { id: 'book', label: '책 모형' }, { id: 'same', label: '무게가 같을 것 같아' }],
+    choices: [{ id: 'apple', label: '사과 모형' }, { id: 'book', label: '책 모형' }, { id: 'same', label: '무게가 같아' }],
     observation: '빈 저울의 숫자를 먼저 0으로 맞춘 뒤 하나씩 올려 봐.',
     expected: 'apple',
     result: '저울로 재 보니 사과 모형 80 g, 책 모형 70 g이었어. 사과 모형이 10 g 더 무거웠어.',
   },
   workshop: {
-    prompt: '받침점 위치나 빗면 길이를 잘 고르면 직접 들 때보다 필요한 힘이 어떻게 될까?',
-    choices: [{ id: 'less', label: '힘이 줄어들 것 같아' }, { id: 'same', label: '똑같을 것 같아' }, { id: 'more', label: '힘이 더 들 것 같아' }],
+    prompt: '지레나 빗면을 잘 쓰면 직접 들 때보다 힘이 얼마나 들까?',
+    choices: [{ id: 'less', label: '더 적게 들어' }, { id: 'same', label: '똑같아' }, { id: 'more', label: '더 많이 들어' }],
     observation: '같은 화물로 시험해 봐. 지레에서는 받침점만, 빗면에서는 길이만 바꾸고 도착 높이는 그대로 둬.',
     expected: 'less',
     result: '받침점을 화물 가까이 두거나 빗면을 길게 하면 힘이 적게 들었어. 대신 움직인 거리는 길었어.',

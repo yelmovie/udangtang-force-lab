@@ -184,7 +184,7 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
     if(!v.arrivalShown&&v.revealTime>=arrivalStart+arrivalTime){
       v.arrivalShown=true;
       labels.querySelectorAll('.village-client-bubble.is-waiting').forEach(bubble=>{bubble.classList.remove('is-waiting');bubble.classList.add('is-arrived');});
-      hint.textContent=`${withParticle(villageRequests[arriving[0]].client,'이','가')} 가게 앞에 돌아왔어! 말풍선을 누르면 인사를 들을 수 있어.`;
+      hint.textContent=`${withParticle(villageRequests[arriving[0]].client,'이','가')} 돌아왔어! 말풍선을 눌러 봐.`;
     }
     v.updateNearby();v.follow();
     if(arrived)hint.textContent=v.restHint();
@@ -283,7 +283,7 @@ export function mountVillage(root: HTMLElement, context: AppContext, options: Vi
         const line=()=>{bannerLineDue=false;playVoiceLine(`npc-dialogue/${revealStage}-return`);};
         if(labOpened){bannerLineDue=true;const id=window.setTimeout(()=>{v.cueTimers.delete(id);if(v.alive)line();},450);v.cueTimers.add(id);}else line();
       }
-      else hint.textContent=story.complete?v.restHint():returned?`다시 마을이야! 불이 켜진 ${villageRewards[story.next!].name} 이름표를 누르면 걸어가요.`:'불이 켜진 건물 이름을 누르면 실험하러 걸어가요.';
+      else hint.textContent=story.complete?v.restHint():returned?`${villageRewards[story.next!].name} 이름표를 눌러요.`:'불이 켜진 건물 이름을 눌러요.';
       v.last=performance.now();if(v.encounters.length)v.updateEncounters(v.last);raf=requestAnimationFrame(tick);canvas.focus({preventScroll:true});
     } catch {
       if(!v.alive||token!==generation)return;fetches.abort();cancelImages.forEach(cancel=>cancel());

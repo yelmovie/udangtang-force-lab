@@ -4,7 +4,6 @@ import './adventure.css';
 import './display.css';
 import './settings.css';
 import './polish.css';
-import './learning.css';
 import './missionProgress.css';
 import './questionUI.css';
 import './storyVideo.css';
@@ -38,6 +37,8 @@ import './studentUx.css';
 import './tabletUx.css';
 import './glass-ui.css';
 import './layoutBalance.css';
+import './learning.css';
+import { autoDemoSettingChange } from './autoPlay';
 import { icons } from './icons';
 import { bindRewardSound, rewardSlotsHtml } from './rewardCards';
 import { configureStoryModal, endingVideo, introVideo, openStoryModal, prologueLines } from './storyModal';
@@ -196,19 +197,19 @@ function finishWithEvidence(stageId: StageId, summary: string) {
     if (!learningRecordComplete(task, record) && !markExperimentDone(save, stageId, summary)) toast('기록을 저장하지 못했어요. 브라우저 저장 설정을 확인해 주세요.');
   }
   const modal = document.createElement('div');
-  modal.className = 'modal-layer';
-  modal.innerHTML = `<div class="modal-card${task ? ' mission-result-with-review' : ''}" role="dialog" aria-modal="true" aria-labelledby="world-title">
-      <div class="modal-emblem">${icons.sparkle}</div>
-      <p class="eyebrow" id="world-status" role="status">${adminUnlocked ? '관리자 미리보기 · 실험 결과' : '실험 기록을 모았어요'}</p>
-      <h2 id="world-title">${stage.evidence}</h2>
-      <section class="mission-result-review" aria-label="내 기록으로 확인하기" ${task ? '' : 'hidden'}></section>
+  modal.className = 'modal-layer focus-layer';
+  modal.innerHTML = `<div class="modal-card focus-panel" role="dialog" aria-modal="true" aria-labelledby="world-title">
+      <header class="focus-tag"><h2 id="world-title">${stage.title}</h2><span id="world-status" role="status">${adminUnlocked ? '관리자 미리보기' : '마지막 문제'}</span></header>
+      <section class="mission-result-review focus-review" aria-label="내 기록으로 확인하기" hidden></section>
       <div class="mission-result-reward" hidden>
         <div class="mission-card-earned"></div>
-        <div class="discovery-recap"><img src="/assets/game/corgi-success.webp" alt=""><div><strong class="discovery-key">${escapeHtml(toolCardInfo[stageId].idea)}</strong>${guessMarkup(predictionRecap(activeSave, stageId))}</div></div>
-        <div class="world-concept"></div>
-        <details class="discovery-detail"><summary>내 기록과 도전 과제</summary><p>${challenge.done ? `${challenge.label} 완료` : escapeHtml(challenge.hint)}</p><p class="discovery-record">${escapeHtml(summary)}</p></details>
+        <p class="focus-takeaway" role="status">${escapeHtml(toolCardInfo[stageId].idea)}</p>
+        <div class="focus-extras">
+          <div class="world-concept"></div>
+          <details class="discovery-detail"><summary>내 기록</summary><div>${guessMarkup(predictionRecap(activeSave, stageId))}<p>${challenge.done ? `${challenge.label} 완료` : escapeHtml(challenge.hint)}</p><p class="discovery-record">${escapeHtml(summary)}</p></div></details>
+        </div>
       </div>
-      <div class="mission-result-actions"><button type="button" class="button button-secondary" id="world-back"${task ? '' : ' hidden'}>실험 더 해 보기</button><button type="button" class="button button-primary" id="world-continue" disabled>마을 지도로 가기 →</button></div>
+      <div class="focus-actions"><button type="button" class="button button-secondary" id="world-back" hidden>← 실험으로</button><button type="button" class="button button-primary" id="world-continue" disabled hidden>마을 지도로 →</button></div>
     </div>`;
   const card = modal.querySelector<HTMLElement>('.modal-card')!;
   const review = modal.querySelector<HTMLElement>('.mission-result-review')!;
@@ -241,19 +242,17 @@ function finishWithEvidence(stageId: StageId, summary: string) {
       confetti(card);
       tone(710); window.setTimeout(() => tone(780), 200);
     }
-    if (!adminUnlocked) modal.querySelector('#world-status')!.textContent = `실험실 복구 · ${save.completed.length}/5 완료`;
+    if (!adminUnlocked) modal.querySelector('#world-status')!.textContent = `✓ ${save.completed.length}/5 완료`;
     syncConceptButton(reward.querySelector('.world-concept')!, stageId, true);
     reward.hidden = false;
     playVoiceLine(`npc-dialogue/${stageId}-discovery`);
     back.hidden = true;
     if (task) {
-      const message = review.querySelector('.mission-review-feedback')!.textContent;
-      const feedback = document.createElement('p');
-      feedback.className = 'mission-result-found';
-      feedback.textContent = message;
-      review.replaceChildren(feedback);
-      card.classList.remove('mission-result-with-review');
+      reward.querySelector('.focus-takeaway')!.textContent = review.querySelector('.mission-review-feedback')!.textContent;
+      review.hidden = true;
+      review.replaceChildren();
     }
+    next.hidden = false;
     next.disabled = false;
     const target = nextIncomplete(activeSave);
     const destination = stages.find(item => item.id === target);
@@ -273,16 +272,16 @@ function finishWithEvidence(stageId: StageId, summary: string) {
       next.after(go);
       go.focus({ preventScroll: true });
     } else {
-      if (!adminUnlocked && firstCompletion) next.textContent = '마을로 돌아가 결말 보기 →';
+      if (!adminUnlocked && firstCompletion) next.textContent = '결말 보기 →';
       next.focus({ preventScroll: true });
     }
   };
   if (task && record) {
+    review.hidden = false; back.hidden = false;
     mountMissionReview(review, task, record, correct => {
       if (correct) unlockResult(); else persist();
     });
     if (learningRecordComplete(task, record)) unlockResult();
-    else review.querySelector<HTMLButtonElement>('[data-review-choice]')?.focus({ preventScroll: true });
   } else unlockResult();
   back.addEventListener('click', close);
   modal.addEventListener('modal-dismiss', close);
@@ -525,7 +524,11 @@ function bindHeader() {
   app.querySelector<HTMLButtonElement>('[data-top="map"]')?.addEventListener('click', () => navigate('map'));
 }
 
+const syncPlayMode = () => app.classList.toggle('hands-on', !save.showAutoDemo);
+window.addEventListener(autoDemoSettingChange, syncPlayMode);
+
 function render() {
+  syncPlayMode();
   cleanup?.();
   cleanup = undefined;
   let title = '고장 난 실험실을 복구해요';
@@ -534,7 +537,7 @@ function render() {
   if (stage) { title = stage.title; subtitle = `MISSION 0${stage.mission} · ${stage.concept}`; }
   if (viewPage === 'map') { title = '우당탕 과학 마을'; subtitle = '실험을 마치면 마을이 달라져요'; }
   if (viewPage === 'complete') { title = '나의 탐구 결과'; subtitle = '실험실 복구 완료'; }
-  app.innerHTML = `${viewPage === 'title' ? '' : header(title, subtitle)}<main id="screen" class="screen"></main><aside class="orientation-hint" role="status"><span aria-hidden="true">${icons.rotateLeft}${icons.landscape}</span><h2>가로로 펼치면 실험실이 보여요!</h2><p>태블릿은 가로로 돌리고,<br>웹에서는 창을 가로로 넓혀 주세요.</p><small>진행 중인 실험은 그대로 이어져요.</small></aside>`;
+  app.innerHTML = `${viewPage === 'title' ? '' : header(title, subtitle)}<main id="screen" class="screen"></main><aside class="orientation-hint" role="status"><span aria-hidden="true">${icons.rotateLeft}${icons.landscape}</span><h2>화면을 가로로 돌려요</h2><p>컴퓨터에서는 창을 넓혀요.</p></aside>`;
   bindHeader();
   syncMusic();
   const screen = app.querySelector<HTMLElement>('#screen')!;
@@ -616,4 +619,3 @@ window.addEventListener('vite:preloadError', () => {
   } catch { return; }
   location.reload();
 });
-

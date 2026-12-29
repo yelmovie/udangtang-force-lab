@@ -47,7 +47,7 @@ export const lifeBaskets: Record<LifeTool, { name: string; idea: string }> = {
   lever: { name: '지레', idea: '받침점을 중심으로 막대가 움직여요' },
   ramp: { name: '빗면', idea: '높은 곳과 낮은 곳을 비스듬한 면으로 이어요' },
 };
-export const lifeSummary = '지레와 빗면을 알맞게 쓰면 물체를 올릴 때 필요한 힘을 줄일 수 있어요. 대신 힘을 주며 움직이는 거리는 길어져요. 미끄럼틀은 빗면을 따라 내려오는 예예요.';
+export const lifeSummary = '지레와 빗면을 잘 쓰면 힘이 덜 들어요. 대신 움직이는 거리는 길어져요.';
 export const lifeCard = (id: string) => lifeCards.find(card => card.id === id);
 
 /** Keep the introduction tied to what each pictured tool actually does. */
@@ -136,19 +136,19 @@ export function openLifeObservation(options: {
   options.app.inert = true;
   modal.innerHTML = `<section class="modal-card life-card" role="dialog" aria-modal="true" aria-labelledby="life-title" aria-describedby="life-guide">
     <div class="settings-heading"><h2 id="life-title">생활 속 도구를 찾아요</h2><span class="life-count" id="life-count"></span><button type="button" id="life-close" aria-label="공방으로 돌아가기">×</button></div>
-    <p class="life-guide" id="life-guide"><span class="life-guide-intro">공방에서 써 본 지레와 빗면이 우리 생활에도 있어요. </span>그림 카드를 알맞은 바구니로 끌어다 놓아요. <span class="life-guide-tap">카드를 누르고 바구니를 눌러도 돼요.</span></p>
+    <p class="life-guide" id="life-guide">카드를 고르고 바구니를 눌러요.</p>
     <div class="life-board">
       <div class="life-middle">
         <div class="life-tray" role="group" aria-label="생활 속 도구 그림 카드">${lifeCards.map(card => `<div class="life-slot"><button type="button" class="life-tool" data-card="${card.id}" aria-pressed="false">${image(card.id)}<span>${card.name}</span></button></div>`).join('')}</div>
         <div class="life-finish" id="life-finish" hidden><p><strong>다 찾았어요!</strong> ${lifeSummary}</p>
-          <section class="life-intro" aria-labelledby="life-intro-title"><h3 id="life-intro-title">짝에게 소개할 도구 하나 <small>(선택)</small></h3>
+          <details class="life-more"><summary>짝에게 소개하기 (선택)</summary><div class="life-intro">
             <div class="life-intro-row" role="group" aria-label="소개할 도구"><span>① 도구</span><div class="life-intro-cards"></div></div>
             <div class="life-intro-row" role="group" aria-label="어디서 쓰나요"><span>② 어디서</span>${introWhere.map(item => `<button type="button" class="life-chip" data-intro-where="${item}" aria-pressed="false">${item}</button>`).join('')}</div>
             <div class="life-intro-row" role="group" aria-label="무엇을 도와주나요"><span>③ 무엇을</span>${introHelp.map(item => `<button type="button" class="life-chip" data-intro-help="${item}" aria-pressed="false">${item}</button>`).join('')}</div>
-            <label class="life-intro-row"><span>한마디 더</span><input id="life-intro-note" maxlength="40" placeholder="안 써도 돼요" autocomplete="off"></label>
+            <label class="life-intro-row"><span>한마디 더</span><input id="life-intro-note" maxlength="40" placeholder="한마디 (선택)" autocomplete="off"></label>
             <p class="life-intro-sentence" id="life-intro-sentence" role="status"></p>
-          </section>
-          <button type="button" class="button button-primary" id="life-done">분류 완료 · 다음으로 →</button></div>
+          </div></details>
+          <button type="button" class="button button-primary" id="life-done">다음 문제 →</button></div>
       </div>
       ${(['lever', 'ramp'] as const).map(tool => `<div class="life-basket is-${tool}" data-basket="${tool}">
         <button type="button" class="life-basket-head" data-basket="${tool}"><svg viewBox="0 0 64 40" aria-hidden="true" focusable="false">${toolIcons[tool]}</svg><strong>${lifeBaskets[tool].name}</strong><small>${lifeBaskets[tool].idea}</small></button>
@@ -180,8 +180,9 @@ export function openLifeObservation(options: {
       if (list.children.length !== filed.length) list.innerHTML = filed.map(id => `<li data-filed="${id}">${image(id)}<span>${lifeCard(id)!.name}</span></li>`).join('');
       basketBox(tool).classList.toggle('is-ready', !!selected);
     }
-    field('life-count').textContent = `찾은 도구 ${record.sorted.length} / ${lifeCards.length}`;
+    field('life-count').textContent = `${record.sorted.length} / ${lifeCards.length}`;
     field('life-finish').hidden = !done;
+    field('life-guide').hidden = done;
     if (done) {
       const cards = modal.querySelector<HTMLElement>('.life-intro-cards')!;
       if (!cards.childElementCount) cards.innerHTML = record.sorted.map(id => `<button type="button" class="life-chip" data-intro-card="${id}" aria-pressed="false">${lifeCard(id)!.name}</button>`).join('');
@@ -193,11 +194,12 @@ export function openLifeObservation(options: {
         b.setAttribute('aria-pressed', String(record.intro?.help === b.dataset.introHelp));
       });
       const sentence = introSentence(record.intro);
-      field('life-intro-sentence').textContent = sentence ? `짝에게 이렇게 소개해 봐요: “${sentence}”` : '도구, 어디서, 무엇을 고르면 소개할 문장이 만들어져요.';
+      field('life-intro-sentence').textContent = sentence ? `짝에게 이렇게 소개해 봐요: “${sentence}”` : '도구와 장소, 쓰임을 골라요.';
     }
     modal.querySelector<HTMLElement>('.life-tray')!.hidden = done;
     const status = field('life-feedback');
-    const text = feedback.text || (done ? '' : '카드를 골라 지레 바구니나 빗면 바구니에 놓아요.');
+    const text = done ? '' : feedback.text || '카드를 바구니로 끌어도 돼요.';
+    status.hidden = done;
     if (status.textContent !== text) status.textContent = text;
     status.dataset.tone = feedback.tone;
   };
@@ -212,7 +214,7 @@ export function openLifeObservation(options: {
   const drop = (cardId: string, basket: LifeTool) => {
     if (record.sorted.includes(cardId)) return;
     if (lockFor(cardId).press(basket, { missed: lifeCard(cardId)?.tool !== basket }) === 'block') {
-      selected = ''; feedback = { text: `먼저 ${lifeCard(cardId)?.name ?? ''} 그림에서 받침점이나 비스듬한 면을 찾아 눌러요.`, tone: 'retry' };
+      selected = ''; feedback = { text: `${lifeCard(cardId)?.name ?? ''}의 받침점이나 비스듬한 면을 눌러요.`, tone: 'retry' };
       render(); flash(cardButton(cardId)?.closest('.life-slot'), 'is-retry'); cardButton(cardId)?.focus({ preventScroll: true }); return;
     }
     const outcome = dropLifeCard(record, cardId, basket);
@@ -240,7 +242,7 @@ export function openLifeObservation(options: {
   };
   const pick = (cardId: string) => {
     selected = selected === cardId ? '' : cardId;
-    feedback = { text: selected ? lifePickMessage(selected) : '', tone: '' };
+    feedback = { text: selected ? `${lifeCard(selected)!.name} · 어느 바구니에 넣을까요?` : '', tone: '' };
     render();
   };
   const clearDrag = () => {
@@ -333,7 +335,7 @@ export function openLifeObservation(options: {
       return;
     }
     if (e.key !== 'Tab') return;
-    wrapTabAtEnds(e, shownItems(modal, 'button:not(:disabled)'));
+    wrapTabAtEnds(e, shownItems(modal, 'button:not(:disabled),summary,input'));
   });
 
   render();

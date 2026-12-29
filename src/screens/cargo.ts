@@ -143,6 +143,11 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     function manualEvidence() { return cargoManualEvidence(state.runs); }
     function ready() { return showDemo ? cargoExplorationReady(state.runs) : manualEvidence().ready; }
     function manualHint() {
+        if (!context.autoDemoEnabled()) {
+            if (pushCompared() && !pullCompared()) return '이번엔 당겨 봐요';
+            if (pullCompared() && !pushCompared()) return '이번엔 밀어 봐요';
+            return '세 상자를 같은 힘으로 움직여요';
+        }
         if (pushCompared() && !pullCompared()) return '이번엔 ‘당겨서 보기’를 눌러 멈춘 곳을 비교해요.';
         if (pullCompared() && !pushCompared()) return '이번엔 ‘밀어서 보기’를 눌러 멈춘 곳을 비교해요.';
         return '아래 버튼을 눌러 세 상자를 같은 힘으로 움직여요.';
@@ -780,6 +785,12 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
     }
     function questionMarkup() {
         if (!ready()) return '';
+        if (!context.autoDemoEnabled() && !showDemo) {
+            if (finding) return `<p class="cargo-finding">같은 힘과 시간이면 가벼운 상자가 더 멀리 가요.</p>`;
+            return `<div class="cargo-discovery question-zone"><strong class="question-prompt">어느 상자가 더 멀리 갔나요?</strong>
+              <div class="question-choices">${(['light','heavy'] as const).map((id,i) => `<button data-finding="${id}"${performance.now() < findingLockUntil ? ' disabled' : ''}>부품 ${i ? 5 : 1}개</button>`).join('')}</div>
+              <p class="cargo-finding" role="status">${findingTried ? '막대의 끝을 비교해 봐요.' : ''}</p></div>`;
+        }
         return `<div class="cargo-discovery question-zone"><span class="question-label">생각해 볼 문제</span><strong class="question-prompt">같은 힘·시간으로 움직였을 때, 더 멀리 간 상자는?</strong>${finding ? '' : `<div class="question-choices"><button data-finding="light"${performance.now() < findingLockUntil ? ' disabled' : ''}>부품 1개</button><button data-finding="heavy"${performance.now() < findingLockUntil ? ' disabled' : ''}>부품 5개</button></div>`}<p class="cargo-finding" role="status">${findingNote || findingMessage(finding)}</p></div>`;
     }
     function nextHint() {
@@ -797,7 +808,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
         const label = asking ? '비교하고 의뢰 받기' : run ? '실험 결과' : '내 실험 기록';
         // Asked once, next to the choices: without 자동으로 보기 the heading names the bars instead of repeating the question.
         const title = asking ? (context.autoDemoEnabled() ? '더 멀리 간 상자는 어느 쪽일까?' : '세 상자가 간 거리') : run ? `부품 ${run.parts}개 상자를 ${run.action === 'push' ? '밀었더니' : '당겼더니'} ${run.distance}칸 갔어요` : '같은 힘으로 몇 칸 갔을까?';
-        const hint = nextHint();
+        const hint = !context.autoDemoEnabled() && finding ? '' : nextHint();
         const leavingDemo = showDemo && asking;
         openPopup(label, title, `<div class="cargo-record">${cargoTracesMarkup(comparisonRun, directionText)}${questionMarkup()}${level === 2 ? cargoOrdersMarkup(orders(), forceName, orderList()) : ''}${hint ? `<p class="cargo-popup-next">${hint}</p>` : ''}</div>`, leavingDemo ? () => {
             showDemo = false;
@@ -833,7 +844,7 @@ export function mountCargo(root: HTMLElement, context: AppContext): () => void {
             return;
         }
         const note = popup?.querySelector('.cargo-finding');
-        if (note) note.textContent = findingNote;
+        if (note) note.textContent = context.autoDemoEnabled() ? findingNote : '두 막대의 끝을 비교해 봐요.';
         findingLockUntil = performance.now() + findingLockMs;
         const choices = [...(popup?.querySelectorAll<HTMLButtonElement>('[data-finding]') ?? [])];
         choices.forEach(choice => { choice.disabled = true; });

@@ -54,7 +54,7 @@ export function syncConceptButton(host: Element, stage: ConceptStage, show: bool
   button.type = 'button';
   button.className = 'button button-secondary concept-clip-button';
   button.dataset.concept = stage;
-  button.innerHTML = '<span class="concept-clip-icon" aria-hidden="true">▶</span><span>왜 그럴까? 영상으로 보기</span>';
+  button.innerHTML = `<span class="concept-clip-icon" aria-hidden="true">▶</span><span>${host.classList.contains('world-concept') ? '개념 영상' : '왜 그럴까? 영상으로 보기'}</span>`;
   button.addEventListener('click', () => openConceptClip(stage));
   host.insertBefore(button, before && before.parentNode === host ? before : null);
 }

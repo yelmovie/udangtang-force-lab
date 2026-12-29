@@ -483,3 +483,31 @@
 #app .workshop-record-popup:is(.is-delivery-result, .has-workshop-next) .stage-popup-actions .button {
   font-weight:900; color:white; background:#116964; border:2px solid #0b524d; box-shadow:0 4px 0 #083e3b;
 }
+
+/* Manual workbench: one instruction and one comparison. The bar, not the lead, is the clue. */
+#app.hands-on .workshop-screen :is(.design-dock-title small,.design-dock-hint,.budget-scale,#workshop-instruction[hidden]),
+#app.hands-on .workshop-record-popup :is(.notebook-heading,.workshop-force-legend,#workshop-answer-help,.stage-popup-lead[hidden],.workshop-latest,.finding-earned),
+#app.hands-on .workshop-record-popup.is-delivery-result .workshop-notebook,
+#app.hands-on .workshop-record-popup:has(.quiz-ready) .stage-popup-actions:has(#workshop-open-request),
+#app.hands-on .workshop-record-popup:has(.quiz-ready) #workshop-record-title,
+#app.hands-on .workshop-record-popup .workshop-notebook.quiz-ready .baseline-run { display:none; }
+#app.hands-on .workshop-budget .budget-head { gap:6px; }
+#app.hands-on .workshop-budget .budget-head :is(strong,span) { font-size:clamp(18px,1.65vw,22px); }
+#app.hands-on .workshop-budget .budget-status:empty { display:none; }
+#app.hands-on .workshop-budget .budget-cells { margin-block:8px 4px; }
+#app.hands-on .workshop-record-popup .workshop-quiz-prompt { border:0; background:none; padding:10px 40px 10px; margin:0; }
+#app.hands-on .workshop-record-popup #workshop-observation-help {
+  font-size:clamp(25px,2.5vw,32px); font-weight:900; line-height:1.35; color:#153e40;
+}
+#app.hands-on .workshop-record-popup .workshop-run { grid-template-columns:2em minmax(10em,33%) minmax(0,1fr); padding:10px; min-height:58px; }
+#app.hands-on .workshop-record-popup .workshop-run > strong { font-size:clamp(19px,1.85vw,23px); line-height:1.35; }
+#app.hands-on .workshop-record-popup .workshop-run > span:not(.workshop-answer-number,.workshop-metric-label) {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+#app.hands-on .workshop-record-popup .workshop-run .workshop-force.has-baseline::after { display:none; }
+#app.hands-on .workshop-record-popup :is(.stage-popup-lead,.workshop-trace,.workshop-trace strong,.workshop-finding,.workshop-choice) { font-size:clamp(19px,1.85vw,23px); line-height:1.4; }
+#app.hands-on .workshop-record-popup .workshop-choice:empty { display:none; }
+#app.hands-on .workshop-record-popup .stage-popup-actions { justify-content:center; }
+#app.hands-on .workshop-record-popup:has(.quiz-ready) .workshop-records::before {
+  content:"필요한 힘"; color:#20534c; font-size:19px; text-align:center; font-weight:800;
+}

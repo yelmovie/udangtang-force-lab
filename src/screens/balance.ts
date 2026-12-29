@@ -56,11 +56,16 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
   let records: MysteryRecord[] = [];
   let shownRecord: MysteryRecord | null = null;
   let uses = 0, clue = -1, thrifty = false, found: string | null = null;
+  const manual = () => !context.autoDemoEnabled() && !autoPlaying;
   const pickReady = () => !!round && mysteryComparisonReady(round.boxes, records);
   const comparedBoxes = () => new Set(records.flatMap(record => [record.left, record.right]));
   function mysteryNextHint() {
     if (!round) return '';
     const remaining = round.boxes.filter(id => !comparedBoxes().has(id));
+    if (manual()) {
+      if (remaining.length) return `${remaining.join('·')} 상자도 비교해요`;
+      return pickReady() ? '기록에서 가장 무거운 상자를 골라요' : `${candidates(round.boxes, records).join('·')} 상자를 비교해요`;
+    }
     if (remaining.length) return `${remaining.join('·')} 상자도 수평대에 올려 다른 상자와 비교해요.`;
     if (!pickReady()) return `${candidates(round.boxes, records).join('·')} 상자끼리 비교해 제일 무거운 상자를 찾아요.`;
     return '모든 상자를 비교했어요. 기록을 보고 제일 무거운 상자를 골라요.';
@@ -122,6 +127,14 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
   function phaseText() {
     const p = pans();
     if (busy) return '기울기를 살펴봐요';
+    if (manual()) {
+      if (level === 1 && canFinish()) return mysteryDone() ? '✓ 비교 완료' : '다리 점검원의 부탁을 확인해요';
+      if (level === 2 && (waiting || mysteryDone())) return '✓ 무거운 상자를 찾았어요';
+      if (!p.left || !p.right) return selectedObject ? '놓을 자리를 눌러요' : '양쪽에 하나씩 놓아요';
+      if (visibleOutcome) return level === 1 ? '다른 두 물체를 비교해요' : mysteryNextHint();
+      if (level === 1 && !state.prediction) return '어느 쪽이 내려갈까요?';
+      return '고리를 오른쪽으로 뽑아요';
+    }
     if (level === 1) {
       if (canFinish()) return mysteryDone() ? '의뢰 완료! 발견 저장을 눌러요' : visibleOutcome ? '세 짝을 모두 비교했어요! 의뢰를 받아요' : '다리 점검원의 의뢰를 받아요';
       return visibleOutcome ? basicNext() : !p.left || !p.right ? '① 양쪽에 물체를 하나씩 놓아요' : !state.prediction ? '② 어느 쪽이 내려갈지 예상해요' : '③ 고리를 누르거나 오른쪽으로 뽑아요';
@@ -143,7 +156,7 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
     }
     if (mysteryDone()) return '<span>진짜 기둥 부품을 모두 찾았어요!</span><button class="button button-secondary balance-next-round" id="balance-free-play">블록으로 더 실험하기</button>';
     if (waiting && found) return `<span>찾았어요! ${found} 상자가 진짜 기둥 부품이에요.</span><button class="button button-primary balance-next-round" id="balance-next-round">다음 꾸러미 →</button>`;
-    if (shownRecord) return `기록 「${relationText(shownRecord)}」 · ${recordReason(shownRecord)}${lastComparisonWasManual && !autoPlaying && !pickReady() ? ' · 한쪽은 두고 다른 쪽만 바꿔도 돼요.' : ''}`;
+    if (shownRecord) return `기록 「${relationText(shownRecord)}」 · ${recordReason(shownRecord)}${!manual() && lastComparisonWasManual && !autoPlaying && !pickReady() ? ' · 한쪽은 두고 다른 쪽만 바꿔도 돼요.' : ''}`;
     return p.left && p.right ? '잠금핀을 뽑아 어느 상자가 무거운지 확인해요.' : '상자는 모두 똑같이 생겼어요. 수평대로만 알 수 있어요.';
   }
   let resultHtml = '';
@@ -195,7 +208,7 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
     root.querySelector('#balance-count')!.textContent = String(level === 1 ? state.runs.length : records.length);
     const usesChip = root.querySelector<HTMLElement>('#balance-uses')!;
     usesChip.hidden = level !== 2 || !round;
-    usesChip.textContent = `상자 ${comparedBoxes().size}/${round?.boxes.length ?? 0}개 비교 · 수평대 ${uses}번${thrifty ? ' · 알뜰 탐정' : roundIndex === 0 ? ` · ${thriftyBudget}번 안에 알뜰 탐정` : ''}`;
+    usesChip.textContent = manual() ? `비교 ${comparedBoxes().size}/${round?.boxes.length ?? 0} · ${uses}번 사용` : `상자 ${comparedBoxes().size}/${round?.boxes.length ?? 0}개 비교 · 수평대 ${uses}번${thrifty ? ' · 알뜰 탐정' : roundIndex === 0 ? ` · ${thriftyBudget}번 안에 알뜰 탐정` : ''}`;
     usesChip.classList.toggle('done', thrifty);
     if (popup) renderPopup();
   }
@@ -210,18 +223,18 @@ export function mountBalance(root: HTMLElement, context: AppContext): () => void
       const request = requestOpen() ? '<div class="balance-request"><p class="balance-request-from">다리 점검원의 의뢰</p><p class="balance-request-text">똑같이 생긴 상자 중에 진짜 무거운 기둥 부품이 섞였어요. 찾아 주세요!</p></div>' : '';
       return {
         label: run ? '이번 비교 결과' : '나의 발견',
-        title: run ? run.prediction === run.actual ? '이번 비교 예상과 같아요!' : '이번 비교 예상과 달라도 괜찮아요!' : '지금까지의 발견',
+        title: manual() ? requestOpen() ? '✓ 세 짝 비교 완료' : '무게 비교' : run ? run.prediction === run.actual ? '이번 비교 예상과 같아요!' : '이번 비교 예상과 달라도 괜찮아요!' : '지금까지의 발견',
         lead: run ? `${compareMarkup(run)}${reason(run)}` : phaseText(),
         body: `<div class="balance-popup-runs"><strong>나의 발견 ${state.runs.length}</strong><div class="result-list">${rows}</div></div><p class="balance-popup-next">${next}</p>${request}`,
         actions: requestOpen() ? `${keepGoing(false)}<button class="button button-primary" id="balance-popup-request"${busy ? ' disabled' : ''}>${requestOpenLabel} →</button>` : `${save ? keepGoing(false) : keepGoing(true)}${save}`,
       };
     }
     const cards = records.map((record, i) => `<span class="mystery-record${i === clue ? ' is-clue' : ''}" data-actual="${record.actual === 'level' ? 'level' : 'tilt'}" aria-label="기록 ${i + 1}: ${recordReason(record)}">${relationText(record)}</span>`).join('') || `<p>${round ? '수평대로 비교하면 기록 카드가 쌓여요.' : '모든 상자 꾸러미를 해결했어요.'}</p>`;
-    const picks = round && !mysteryDone() && pickReady() ? `<div class="mystery-pick question-zone question-zone-compact"><span class="question-label">생각해 볼 문제</span><strong class="question-prompt">② 어느 상자가 제일 무거울까요?</strong><div class="mystery-picks question-choices">${round.boxes.map(id => id === found ? `<button class="is-picked" data-pick="${id}" aria-label="${id} 상자, 정답으로 고른 상자" disabled>${id} ✓</button>` : `<button data-pick="${id}" aria-label="${id} 상자가 제일 무거워요"${frozen() || !records.length ? ' disabled' : ''}>${id}</button>`).join('')}</div></div>` : '';
+    const picks = round && !mysteryDone() && !(manual() && found) && pickReady() ? `<div class="mystery-pick question-zone question-zone-compact"><span class="question-label">생각해 볼 문제</span><strong class="question-prompt">${manual() ? '가장 무거운 상자는?' : '② 어느 상자가 제일 무거울까요?'}</strong><div class="mystery-picks question-choices">${round.boxes.map(id => id === found ? `<button class="is-picked" data-pick="${id}" aria-label="${id} 상자, 정답으로 고른 상자" disabled>${id} ✓</button>` : `<button data-pick="${id}" aria-label="${id} 상자가 제일 무거워요"${frozen() || !records.length ? ' disabled' : ''}>${id}</button>`).join('')}</div></div>` : '';
     return {
       label: '의뢰 기록',
-      title: mysteryDone() ? '의뢰를 모두 해결했어요!' : waiting && found ? `찾았어요! ${found} 상자` : shownRecord ? `기록 「${relationText(shownRecord)}」` : '비교 기록 카드',
-      lead: feedback,
+      title: manual() ? found ? `✓ ${found} 상자를 찾았어요!` : '상자 비교 기록' : mysteryDone() ? '의뢰를 모두 해결했어요!' : waiting && found ? `찾았어요! ${found} 상자` : shownRecord ? `기록 「${relationText(shownRecord)}」` : '비교 기록 카드',
+      lead: manual() && (found || picks && clue < 0) ? '' : feedback,
       body: `<div class="mystery-panel"><div class="mystery-panel-head"><strong>비교 기록 카드</strong><span>${round ? `수평대 ${uses}번` : '의뢰 완료'}</span>${thrifty ? '<span class="mystery-badge">알뜰 탐정</span>' : ''}</div><div class="mystery-records">${cards}</div>${picks}</div>`,
       actions: waiting && found && !mysteryDone() ? `${keepGoing(false)}<button class="button button-primary" id="balance-popup-next">다음 꾸러미 →</button>` : `${save ? keepGoing(false) : keepGoing(true)}${save}`,
     };
