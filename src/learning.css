@@ -1,3 +1,13 @@
+/* A completed experiment stays available without covering the village. */
+#mission-recap {
+  display:inline-flex; align-items:center; gap:7px; padding:4px 14px 4px 7px; min-height:48px;
+  color:#124d45; background:#fff9e6; border:2px solid #d5ab63; border-radius:16px;
+  box-shadow:0 3px 0 #745329; font:inherit; font-size:clamp(16px,1.5vw,21px); font-weight:900;
+  white-space:nowrap; cursor:pointer;
+}
+#mission-recap .toolcard-icon { width:34px; height:34px; }
+#mission-recap:focus-visible { outline:4px solid #fff; outline-offset:3px; }
+
 /* One question, one choice row. Keep the stage art quiet behind the active task. */
 .modal-layer.focus-layer { background:rgba(12,36,37,.58); padding:12px; }
 .focus-layer > .modal-card.focus-panel {

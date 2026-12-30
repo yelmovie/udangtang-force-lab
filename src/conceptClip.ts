@@ -59,7 +59,8 @@ export function syncConceptButton(host: Element, stage: ConceptStage, show: bool
   host.insertBefore(button, before && before.parentNode === host ? before : null);
 }
 
-export function openConceptClip(stage: ConceptStage, afterMission = false): void {
+/** Only a mission's own film advances the game. Replays return to their opener. */
+export function openConceptClip(stage: ConceptStage, onMissionEnd?: () => void): void {
   if (document.querySelector('.concept-layer')) return;
   const clip = clips[stage];
   const terms: Record<ConceptStage, string[]> = { cargo:['똑같은 힘','같은 힘','같은 시간','가벼운 상자'], balance:['받침점','거리','무게','수평'], scale:['영점','0','80 g'], workshop:['빗면','힘','받침점'], rescue:['힘의 증거','같은 작은 힘','가파른 길','완만한 길'] };
@@ -158,12 +159,13 @@ export function openConceptClip(stage: ConceptStage, afterMission = false): void
     caption.hidden = true;
     layer.querySelector<HTMLElement>('.concept-cue-list')!.hidden = false;
     layer.querySelector<HTMLElement>('.concept-dots')!.hidden = true;
+    closeButton.textContent = onMissionEnd ? '마을 지도로' : '닫기';
     closeButton.focus();
   };
   // The film rests on its last frame, which still carries the last burned caption.
   const onEnded = () => {
     setPlaying(false);
-    if (afterMission) { close(); return; }
+    if (onMissionEnd) { close(); return; }
     closeButton.textContent = '닫기';
     showCue(clip.cues.length - 1);
     replayButton.hidden = false;
@@ -171,7 +173,7 @@ export function openConceptClip(stage: ConceptStage, afterMission = false): void
   };
   const onMeta = () => {
     window.clearTimeout(timer);
-    if (reduced && !afterMission) { playButton.hidden = false; playButton.focus(); } else play();
+    if (reduced && !onMissionEnd) { playButton.hidden = false; playButton.focus(); } else play();
   };
   const onPause = () => { if (!holding && !video.ended && !video.seeking && !closed && !failed) { playButton.hidden = false; setPlaying(false); } };
   const timer = window.setTimeout(() => { if (video.readyState < 1) fallback(); }, 6000);
@@ -194,7 +196,7 @@ export function openConceptClip(stage: ConceptStage, afterMission = false): void
   video.src = asset(stage, video.canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4');
   showCue(0);
 
-  const close = () => {
+  const close = (dismissed = false) => {
     if (closed) return;
     closed = true;
     stopVoiceLine();
@@ -205,7 +207,10 @@ export function openConceptClip(stage: ConceptStage, afterMission = false): void
     video.pause(); video.removeAttribute('src'); video.load();
     layer.remove();
     if (app) app.inert = appWasInert;
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    if (onMissionEnd) {
+      // History navigation already has a destination. Never override it during cleanup.
+      if (!dismissed) onMissionEnd();
+    } else if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
   // 포커스 가두기와 Esc 닫기
   const onKey = (event: KeyboardEvent) => {
@@ -216,8 +221,8 @@ export function openConceptClip(stage: ConceptStage, afterMission = false): void
   document.addEventListener('keydown', onKey, true);
   playButton.addEventListener('click', play);
   replayButton.addEventListener('click', () => { video.currentTime = 0; voiced = -1; holding = false; showCue(0); play(); });
-  closeButton.addEventListener('click', close);
-  layer.addEventListener('modal-dismiss', close);
+  closeButton.addEventListener('click', () => close());
+  layer.addEventListener('modal-dismiss', () => close(true));
   layer.addEventListener('click', event => { if (event.target === layer) close(); });
   // The step rail sits in the top bar (after the title), clear of the caption zone at the bottom of the film.
   releaseFocus = bindConceptFocus(card, video, {steps:clip.cues.map((cue,i)=>({at:cue.at,term:labels[stage][i]})),terms:terms[stage],caption,anchor:layer.querySelector<HTMLElement>('.concept-heading')!});

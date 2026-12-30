@@ -10,7 +10,7 @@ import './storyVideo.css';
 import './stagePopup.css';
 import { introSentence, openLifeObservation } from './lifeObservation';
 import { stageFinishLines, stages, type PageId, type StageId } from './data';
-import { completeStage, freshSave, markExperimentDone, nextIncomplete, readSave, stageIsOpen, writeSave, type SaveData } from './state';
+import { completeStage, freshSave, markExperimentDone, readSave, stageIsOpen, writeSave, type SaveData } from './state';
 import { mountCargo } from './screens/cargo';
 import { mountBalance } from './screens/balance';
 import { mountScale } from './screens/scale';
@@ -32,7 +32,7 @@ import { openConceptClip, syncConceptButton } from './conceptClip';
 import { missionReviewTask, missionReviewRecord, learningRecordComplete } from './learningModel';
 import { predictionRecap } from './inquiryPlan';
 import { earnedToolCards, toolCardInfo, toolCards } from './toolCards';
-import { bagIcon, openToolBag, toolCardRevealMarkup } from './toolBag';
+import { bagIcon, openToolBag, toolCardIcon, toolCardRevealMarkup } from './toolBag';
 import './studentUx.css';
 import './tabletUx.css';
 import './glass-ui.css';
@@ -216,8 +216,8 @@ function finishWithEvidence(stageId: StageId, summary: string) {
   const reward = modal.querySelector<HTMLElement>('.mission-result-reward')!;
   const back = modal.querySelector<HTMLButtonElement>('#world-back')!;
   const next = modal.querySelector<HTMLButtonElement>('#world-continue')!;
-  const opener = document.activeElement as HTMLElement | null;
-  const appWasInert = app.inert;
+  let opener: HTMLElement | null;
+  let appWasInert: boolean;
   const close = () => {
     if (closeMissionResult !== close) return;
     closeMissionResult = null;
@@ -225,10 +225,33 @@ function finishWithEvidence(stageId: StageId, summary: string) {
     app.inert = appWasInert;
     modal.remove();
     if (opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
   };
-  closeMissionResult = close;
-  app.inert = true;
-  document.body.append(modal);
+  const showPanel = () => {
+    opener = document.activeElement as HTMLElement | null;
+    appWasInert = app.inert;
+    closeMissionResult = close;
+    app.inert = true;
+    document.body.append(modal);
+  };
+  // After the film, the map is playable immediately. Keep the reward, notes and
+  // replay available for this visit without running the completion code again.
+  const returnToMap = () => {
+    if (viewPage !== stageId) return;
+    navigate('map');
+    const recap = document.createElement('button');
+    recap.id = 'mission-recap';
+    recap.type = 'button';
+    recap.setAttribute('aria-haspopup', 'dialog');
+    recap.setAttribute('aria-label', `${stage.title} 완료 · 내 기록과 개념 영상 다시 보기`);
+    recap.innerHTML = `${toolCardIcon(stageId)} ${save.completed.length}/${stages.length} 완료 · 내 기록`;
+    recap.addEventListener('click', () => {
+      if (app.inert || closeMissionResult) return;
+      showPanel();
+      next.focus({ preventScroll: true });
+    });
+    app.querySelector('.top-nav')!.append(recap);
+  };
   const unlockResult = () => {
     if (!next.disabled) return;
     if (adminUnlocked && adminSave) {
@@ -254,29 +277,14 @@ function finishWithEvidence(stageId: StageId, summary: string) {
     }
     next.hidden = false;
     next.disabled = false;
-    const target = nextIncomplete(activeSave);
-    const destination = stages.find(item => item.id === target);
-    if (!adminUnlocked && destination && stageIsOpen(activeSave, destination.id)) {
-      const go = document.createElement('button');
-      go.id = 'world-next-stage';
-      go.type = 'button';
-      go.className = 'button button-primary';
-      go.textContent = '다음 미션 · ' + destination.title + ' →';
-      go.addEventListener('click', () => {
-        close();
-        villageCelebration = undefined;
-        navigate(destination.id);
-      }, { once: true });
-      next.className = 'button button-secondary';
-      next.textContent = '마을 지도 · 악당 퇴치';
-      next.after(go);
-      go.focus({ preventScroll: true });
-    } else {
-      if (!adminUnlocked && firstCompletion) next.textContent = '결말 보기 →';
+    if (adminUnlocked) {
       next.focus({ preventScroll: true });
+      return;
     }
-    if (!adminUnlocked) openConceptClip(stageId, true);
+    close();
+    openConceptClip(stageId, returnToMap);
   };
+  if (adminUnlocked || (task && record)) showPanel();
   if (task && record) {
     review.hidden = false; back.hidden = false;
     mountMissionReview(review, task, record, correct => {
@@ -287,13 +295,14 @@ function finishWithEvidence(stageId: StageId, summary: string) {
   back.addEventListener('click', close);
   modal.addEventListener('modal-dismiss', close);
   modal.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && next.disabled) { event.preventDefault(); close(); return; }
+    if (event.key === 'Escape' && (next.disabled || viewPage === 'map')) { event.preventDefault(); close(); return; }
     if (event.key !== 'Tab') return;
     wrapTabAtEnds(event, shownItems(modal, 'button:not(:disabled),summary'));
   });
   next.addEventListener('click', () => {
-    close(); navigate('map');
-  }, { once: true });
+    close();
+    if (viewPage !== 'map') navigate('map');
+  });
 }
 
 const context: AppContext = { save, autoDemoEnabled: () => save.showAutoDemo, commit: persist, navigate, finish, toast, sound: tone, cue };
